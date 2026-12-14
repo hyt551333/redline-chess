@@ -1,0 +1,25 @@
+{
+  "name": "死線增援｜Redline Chess",
+  "short_name": "死線增援",
+  "description": "貪婪骰、中立地形、盤中補償空降與雙勝利條件西洋棋變體",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0f1115",
+  "theme_color": "#151820",
+  "icons": [
+    {
+      "src": "icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,3364 @@
+/* ============================================================================
+   [外觀設定區] 深色極簡配色變數（想改主題色只要改這裡）
+   ============================================================================ */
+:root {
+  --bg-app: #0f1115;
+  --bg-topbar: #151820;
+  --bg-panel: #171b23;
+  --bg-card: #1e232e;
+  --bg-hover: #272e3c;
+  --border-subtle: #2a3140;
+  --border-strong: #3a4458;
+
+  --text-main: #e6ebf5;
+  --text-muted: #8b95a8;
+  --text-dim: #5e677a;
+  --accent: #5c8df6;
+  --accent-hover: #739ef8;
+  --danger: #e55353;
+  --warning: #e6b85c;
+  --success: #5cc98b;
+
+  --sq-light: #7c899b;
+  --sq-dark: #454f5e;
+
+  --sq-selected: rgba(92, 141, 246, 0.58);
+  --sq-last-from: rgba(235, 198, 92, 0.34);
+  --sq-last-to: rgba(235, 198, 92, 0.54);
+
+  --hint-dot: rgba(15, 20, 30, 0.42);
+  --hint-ring: rgba(240, 101, 101, 0.88);
+
+  --board-size: 540px;
+  --left-dock-width: 276px;
+  --sidebar-width: 356px;
+}
+
+/* ============================================================================
+   基礎重置
+   ============================================================================ */
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html, body {
+  width: 100%;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft JhengHei",
+    "Noto Sans TC", sans-serif;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+body {
+  display: flex;
+  flex-direction: column;
+}
+
+body.is-resizing-v {
+  cursor: col-resize;
+  user-select: none;
+}
+
+body.is-resizing-h {
+  cursor: row-resize;
+  user-select: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+.mono {
+  font-family: "Consolas", "SFMono-Regular", monospace;
+}
+
+/* ============================================================================
+   頂部控制列
+   ============================================================================ */
+.topbar {
+  min-height: 54px;
+  padding: 6px 14px;
+  background-color: var(--bg-topbar);
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.topbar-left,
+.topbar-center,
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.app-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--text-main);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  margin-right: 2px;
+}
+
+.badge {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background-color: rgba(229, 83, 83, 0.22);
+  color: #ff9c9c;
+  letter-spacing: 0.06em;
+}
+
+.control-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.control-label {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.select-input {
+  background-color: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 5px 8px;
+  font-size: 12.5px;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.15s;
+}
+
+.select-input:hover,
+.select-input:focus {
+  border-color: var(--accent);
+}
+
+.segmented-control {
+  display: inline-flex;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 2px;
+}
+
+.seg-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  padding: 4px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  border-radius: 4px;
+  cursor: pointer;
+  transition: background-color 0.15s, color 0.15s, opacity 0.15s;
+}
+
+.seg-btn:hover:not(:disabled) {
+  color: var(--text-main);
+}
+
+.seg-btn.active {
+  background-color: var(--accent);
+  color: #ffffff;
+}
+
+.seg-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* 中間回合狀態 */
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.status-pill.in-check {
+  border-color: var(--danger);
+  background-color: rgba(229, 83, 83, 0.18);
+  color: #ffb4b4;
+}
+
+.status-pill.game-over {
+  border-color: var(--success);
+  background-color: rgba(92, 201, 139, 0.15);
+  color: #b7f2cf;
+}
+
+.status-pill.draw {
+  border-color: var(--warning);
+  background-color: rgba(230, 184, 92, 0.15);
+  color: #f6ddb0;
+}
+
+.status-pill.thinking,
+.status-pill.drafting {
+  border-color: var(--accent);
+  background-color: rgba(92, 141, 246, 0.14);
+  color: #cfe0ff;
+}
+
+.status-dot {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.status-dot.white {
+  background-color: #f4f6fa;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.status-dot.black {
+  background-color: #1c212b;
+  box-shadow: 0 0 0 1.5px #8b95a8;
+}
+
+.status-dot.check {
+  background-color: var(--danger);
+  box-shadow: 0 0 6px var(--danger);
+}
+
+.status-dot.win {
+  background-color: var(--success);
+}
+
+.status-dot.draw {
+  background-color: var(--warning);
+}
+
+.status-dot.draft {
+  background-color: var(--accent-hover);
+}
+
+.action-btn {
+  background-color: var(--bg-card);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 5px 10px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, opacity 0.15s;
+  white-space: nowrap;
+}
+
+.action-btn:hover:not(:disabled) {
+  background-color: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.action-btn:disabled {
+  opacity: 0.42;
+  cursor: not-allowed;
+}
+
+.action-btn.primary {
+  border-color: rgba(92, 141, 246, 0.65);
+  background-color: rgba(92, 141, 246, 0.16);
+  color: #dce8ff;
+  font-weight: 600;
+}
+
+.action-btn.primary:hover:not(:disabled) {
+  background-color: rgba(92, 141, 246, 0.28);
+  border-color: var(--accent-hover);
+}
+
+.action-btn.large-btn {
+  padding: 8px 16px;
+  font-size: 13.5px;
+}
+
+.action-btn.muted {
+  color: var(--text-dim);
+}
+
+/* ============================================================================
+   主工作區（左棋盤 + 垂直分隔條 + 右側欄）
+   ============================================================================ */
+.workspace {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  width: 100%;
+  overflow: hidden;
+}
+
+/* 左側區域改為縱向排版：上為棋盤舞台，下為可收合的佈陣停靠列 */
+.board-pane {
+  flex: 1;
+  min-width: 280px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background-color: var(--bg-app);
+  overflow: hidden;
+}
+
+.board-stage {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px;
+  overflow: hidden;
+}
+
+.board-frame {
+  position: relative;
+  width: var(--board-size);
+  height: var(--board-size);
+  padding: 6px;
+  border-radius: 10px;
+  background-color: #191d26;
+  border: 1px solid var(--border-subtle);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.45);
+  display: flex;
+}
+
+.chess-board {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  border-radius: 5px;
+  overflow: hidden;
+  user-select: none;
+}
+
+/* 單一棋盤格 */
+.square {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.square.light {
+  background-color: var(--sq-light);
+}
+
+.square.dark {
+  background-color: var(--sq-dark);
+}
+
+/* 佈陣階段：標示合法半場 vs 禁止放置的敵方半場 */
+.square.place-allowed {
+  box-shadow: inset 0 0 0 1px rgba(92, 141, 246, 0.28);
+}
+
+.square.place-allowed:hover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: rgba(92, 141, 246, 0.25);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.square.place-locked {
+  cursor: not-allowed;
+}
+
+.square.place-locked::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: rgba(10, 12, 17, 0.52);
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* 上一步高亮色塊與選中格 */
+.square.last-from::before,
+.square.last-to::before,
+.square.selected::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+}
+
+.square.last-from::before {
+  background-color: var(--sq-last-from);
+}
+
+.square.last-to::before {
+  background-color: var(--sq-last-to);
+}
+
+.square.selected::before {
+  background-color: var(--sq-selected);
+}
+
+/* 將軍紅色警示 */
+.square.king-in-check::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  background: radial-gradient(
+    circle,
+    rgba(235, 64, 64, 0.65) 0%,
+    rgba(215, 38, 38, 0.42) 65%,
+    rgba(190, 20, 20, 0.85) 100%
+  );
+  box-shadow: inset 0 0 0 max(3px, calc(var(--board-size) * 0.007)) #ff4d4f;
+}
+
+/* 棋子字元 */
+.piece {
+  position: relative;
+  z-index: 2;
+  font-size: calc(var(--board-size) / 8 * 0.72);
+  line-height: 1;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2",
+    "DejaVu Sans", sans-serif;
+  pointer-events: none;
+  transition: transform 0.1s ease;
+}
+
+.square:hover .piece {
+  transform: scale(1.05);
+}
+
+.piece.white {
+  color: #f7f9fc;
+  text-shadow:
+    0 2px 3px rgba(0, 0, 0, 0.65),
+    0 0 1px rgba(0, 0, 0, 0.9);
+}
+
+.piece.black {
+  color: #12151c;
+  text-shadow:
+    0 1px 1px rgba(255, 255, 255, 0.35),
+    0 0 3px rgba(255, 255, 255, 0.18);
+}
+
+.hint-dot {
+  position: absolute;
+  z-index: 3;
+  width: 28%;
+  height: 28%;
+  border-radius: 50%;
+  background-color: var(--hint-dot);
+  pointer-events: none;
+}
+
+.hint-capture {
+  position: absolute;
+  z-index: 3;
+  inset: 5%;
+  border-radius: 50%;
+  border: max(3px, calc(var(--board-size) * 0.0085)) solid var(--hint-ring);
+  pointer-events: none;
+}
+
+.coord-rank,
+.coord-file {
+  position: absolute;
+  z-index: 2;
+  font-size: max(9px, calc(var(--board-size) / 8 * 0.19));
+  font-weight: 700;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+.coord-rank { top: 4%; left: 6%; }
+.coord-file { bottom: 3%; right: 6%; }
+
+.square.light .coord-rank,
+.square.light .coord-file { color: #2c3440; }
+
+.square.dark .coord-rank,
+.square.dark .coord-file { color: #cbd4e1; }
+
+/* ============================================================================
+   [v3 新增] 左下方停靠視窗（縮小的佈陣面板 & 開戰後的極簡骰點戰報條）
+   ============================================================================ */
+.draft-dock {
+  flex-shrink: 0;
+  width: calc(100% - 24px);
+  max-width: 720px;
+  margin: 0 12px 12px;
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.dock-place-view {
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dock-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dock-info {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.dock-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: rgba(92, 141, 246, 0.2);
+  color: #cfe0ff;
+  border: 1px solid rgba(92, 141, 246, 0.45);
+  white-space: nowrap;
+}
+
+.dock-badge.black-side {
+  background-color: rgba(230, 184, 92, 0.16);
+  color: #f6ddb0;
+  border-color: rgba(230, 184, 92, 0.4);
+}
+
+.dock-dice-text {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.dock-hint {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.dock-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.dock-piece-tray {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 44px;
+  padding: 6px 8px;
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+}
+
+.tray-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 10px;
+  background-color: var(--bg-card);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 7px;
+  color: var(--text-main);
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, transform 0.1s;
+}
+
+.tray-chip:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--border-strong);
+}
+
+.tray-chip.selected {
+  border-color: var(--accent-hover);
+  background-color: rgba(92, 141, 246, 0.2);
+  transform: translateY(-1px);
+}
+
+.tray-symbol {
+  font-size: 22px;
+  line-height: 1;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2",
+    "DejaVu Sans", sans-serif;
+}
+
+.tray-symbol.white {
+  color: #f7f9fc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.tray-symbol.black {
+  color: #161a22;
+  text-shadow: 0 0 3px rgba(255, 255, 255, 0.55);
+}
+
+.tray-label {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.tray-count {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-hover);
+  font-variant-numeric: tabular-nums;
+}
+
+.tray-done-msg {
+  font-size: 12.5px;
+  color: var(--success);
+  font-weight: 600;
+  padding: 4px 6px;
+}
+
+/* 開戰後收合的極簡骰點戰報條 */
+.dock-summary-view {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 7px 12px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.dock-battle-summary {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.summary-side strong {
+  color: var(--text-main);
+}
+
+/* ============================================================================
+   可拖曳分隔條（垂直 & 水平）
+   ============================================================================ */
+.resizer {
+  position: relative;
+  flex-shrink: 0;
+  background-color: var(--bg-app);
+  z-index: 10;
+  transition: background-color 0.15s;
+}
+
+.resizer::after {
+  content: "";
+  position: absolute;
+  background-color: var(--border-subtle);
+  border-radius: 2px;
+  transition: background-color 0.15s;
+}
+
+.resizer:hover::after,
+.resizer.active::after {
+  background-color: var(--accent);
+}
+
+.resizer-v { width: 10px; cursor: col-resize; }
+.resizer-v::after { top: 0; bottom: 0; left: 4px; width: 2px; }
+
+.resizer-h { height: 10px; cursor: row-resize; background-color: var(--bg-panel); }
+.resizer-h::after { left: 0; right: 0; top: 4px; height: 2px; }
+
+/* ============================================================================
+   右側側邊欄（上方數據與紀錄 + 下方陣亡棋子）
+   ============================================================================ */
+.sidebar-pane {
+  width: var(--sidebar-width);
+  min-width: 250px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  border-left: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.side-panel {
+  display: flex;
+  flex-direction: column;
+  min-height: 110px;
+  overflow: hidden;
+}
+
+.panel-top { flex: 1 1 68%; }
+.panel-bottom { flex: 0 0 32%; }
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 9px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: rgba(255, 255, 255, 0.015);
+  flex-shrink: 0;
+}
+
+.panel-title {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text-main);
+}
+
+.muted-tag {
+  font-size: 11px;
+  color: var(--text-muted);
+  background-color: var(--bg-card);
+  padding: 2px 8px;
+  border-radius: 4px;
+  border: 1px solid var(--border-subtle);
+}
+
+.metrics-box {
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--border-subtle);
+  flex-shrink: 0;
+}
+
+.metrics-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.metric-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  padding: 7px 10px;
+}
+
+.metric-label {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.metric-value {
+  font-size: 17px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-main);
+}
+
+.metric-value.adv-white { color: #f4f7fc; }
+.metric-value.adv-black { color: #f09094; }
+
+.metric-sub {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  margin-top: 2px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.clock-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.clock-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-size: 12px;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.clock-chip.active {
+  border-color: rgba(92, 141, 246, 0.7);
+  background-color: rgba(92, 141, 246, 0.1);
+}
+
+.clock-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+.clock-dot.white { background-color: #f2f5fa; }
+.clock-dot.black { background-color: #161a22; box-shadow: 0 0 0 1.5px #8b95a8; }
+
+.clock-name { color: var(--text-muted); font-size: 11px; }
+.clock-val { margin-left: auto; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--text-main); }
+
+.eval-bar-wrap {
+  width: 100%;
+  height: 7px;
+  background-color: #2a3140;
+  border-radius: 999px;
+  overflow: hidden;
+  border: 1px solid var(--border-subtle);
+}
+
+.eval-bar-white {
+  height: 100%;
+  background-color: #e6edf8;
+  transition: width 0.25s ease;
+}
+
+.history-wrap {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.history-head {
+  display: grid;
+  grid-template-columns: 34px 1fr 1fr;
+  padding: 6px 12px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-muted);
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: rgba(0, 0, 0, 0.14);
+  flex-shrink: 0;
+}
+
+.history-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 4px 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.history-row {
+  display: grid;
+  grid-template-columns: 34px 1fr 1fr;
+  padding: 5px 12px;
+  font-size: 12.5px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.025);
+  align-items: baseline;
+  gap: 4px;
+}
+
+.history-row:nth-child(even) { background-color: rgba(255, 255, 255, 0.015); }
+.history-turn { color: var(--text-dim); font-size: 11.5px; }
+
+.history-cell {
+  display: flex;
+  align-items: baseline;
+  gap: 5px;
+  min-width: 0;
+}
+
+.history-move {
+  color: var(--text-main);
+  font-family: "Consolas", "SFMono-Regular", monospace;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.history-move.latest { color: var(--accent-hover); font-weight: 700; }
+.history-time { color: var(--text-dim); font-size: 10.5px; white-space: nowrap; }
+
+.empty-hint {
+  padding: 20px 14px;
+  text-align: center;
+  color: var(--text-dim);
+  font-size: 12.5px;
+}
+
+.captured-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.captured-group {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+  padding: 8px 10px;
+}
+
+.captured-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.cap-count { font-variant-numeric: tabular-nums; color: var(--text-dim); }
+
+.captured-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  min-height: 26px;
+  align-items: center;
+}
+
+.cap-piece {
+  font-size: 20px;
+  line-height: 1;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2",
+    "DejaVu Sans", sans-serif;
+}
+
+.cap-piece.white { color: #f4f7fc; text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7); }
+.cap-piece.black { color: #12151c; text-shadow: 0 0 2px rgba(255, 255, 255, 0.55); }
+
+.empty-inline { font-size: 12px; color: var(--text-dim); }
+
+/* ============================================================================
+   彈窗通用樣式（骰子組軍、防偷看遮罩、兵升變、盤面快照）
+   ============================================================================ */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  background-color: rgba(6, 8, 12, 0.74);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.modal-backdrop.solid {
+  background-color: rgba(11, 13, 18, 0.96);
+  backdrop-filter: blur(10px);
+}
+
+.modal-card {
+  background-color: var(--bg-panel);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  width: 100%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.modal-sm { max-width: 380px; }
+.modal-lg { max-width: 580px; }
+.modal-draft { max-width: 620px; }
+
+.modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border-subtle);
+  background-color: var(--bg-topbar);
+  gap: 10px;
+}
+
+.draft-header-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.modal-title {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.modal-close {
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  font-size: 16px;
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+}
+
+.modal-close:hover {
+  background-color: var(--bg-hover);
+  color: var(--text-main);
+}
+
+.modal-body {
+  padding: 16px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+/* [v3 新增] 骰子與購棋商店樣式 */
+.dice-stage {
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.dice-slots {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+
+.die-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 10px 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transition: border-color 0.2s, transform 0.15s;
+}
+
+.die-card.rolling {
+  border-color: var(--accent);
+  animation: dieShake 0.18s infinite alternate;
+}
+
+.die-card.landed {
+  border-color: rgba(92, 201, 139, 0.55);
+}
+
+@keyframes dieShake {
+  0% { transform: translateY(-2px) rotate(-3deg); }
+  100% { transform: translateY(2px) rotate(3deg); }
+}
+
+.die-index {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.die-face {
+  font-size: 46px;
+  line-height: 1;
+  color: #f4f7fc;
+}
+
+.die-num {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--accent-hover);
+  font-variant-numeric: tabular-nums;
+}
+
+.dice-summary-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+
+.dice-total-box {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dice-total-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.dice-total-val {
+  font-size: 20px;
+  font-weight: 800;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+}
+
+.dice-total-val.accent {
+  color: var(--warning);
+}
+
+.dice-total-val.spent-all {
+  color: var(--success);
+}
+
+.dice-roll-controls {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.shop-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.shop-header-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.shop-quick-btns {
+  display: flex;
+  gap: 6px;
+}
+
+.shop-grid {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+}
+
+.shop-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+  padding: 10px 6px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transition: border-color 0.15s;
+}
+
+.shop-card.has-qty {
+  border-color: rgba(92, 141, 246, 0.7);
+  background-color: rgba(92, 141, 246, 0.08);
+}
+
+.shop-symbol {
+  font-size: 34px;
+  line-height: 1;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2",
+    "DejaVu Sans", sans-serif;
+}
+
+.shop-symbol.white {
+  color: #f7f9fc;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.65);
+}
+
+.shop-symbol.black {
+  color: #161a22;
+  text-shadow: 0 0 3px rgba(255, 255, 255, 0.55);
+}
+
+.shop-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.shop-cost {
+  font-size: 11px;
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.shop-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.step-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid var(--border-strong);
+  background-color: var(--bg-panel);
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.step-btn:hover:not(:disabled) {
+  border-color: var(--accent);
+  background-color: var(--bg-hover);
+}
+
+.step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.step-qty {
+  min-width: 18px;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.shop-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-subtle);
+  flex-wrap: wrap;
+}
+
+.shop-roster-preview {
+  font-size: 12px;
+  color: var(--text-muted);
+  flex: 1;
+  min-width: 180px;
+}
+
+/* 防偷看遮罩卡片 */
+.curtain-card {
+  padding: 26px 22px;
+  text-align: center;
+  align-items: center;
+  gap: 12px;
+}
+
+.curtain-icon { font-size: 40px; }
+.curtain-title { font-size: 17px; font-weight: 700; color: var(--text-main); }
+.curtain-desc { font-size: 13px; color: var(--text-muted); line-height: 1.6; }
+
+/* 兵升變四選一 */
+.promo-grid {
+  padding: 16px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 10px;
+}
+
+.promo-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px 6px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s, transform 0.1s;
+}
+
+.promo-btn:hover {
+  background-color: var(--bg-hover);
+  border-color: var(--accent);
+  transform: translateY(-2px);
+}
+
+.promo-symbol {
+  font-size: 38px;
+  line-height: 1;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2",
+    "DejaVu Sans", sans-serif;
+}
+
+.promo-symbol.white { color: #f7f9fc; text-shadow: 0 2px 3px rgba(0, 0, 0, 0.65); }
+.promo-symbol.black { color: #161a22; text-shadow: 0 0 3px rgba(255, 255, 255, 0.55); }
+.promo-name { font-size: 12px; font-weight: 600; color: var(--text-muted); }
+
+/* 盤面快照彈窗 */
+.snap-section { display: flex; flex-direction: column; gap: 8px; }
+.snap-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.snap-label { font-size: 12px; font-weight: 700; color: var(--text-muted); }
+.snap-feedback { font-size: 11.5px; color: var(--success); }
+.snap-feedback.error { color: var(--danger); }
+
+.text-input {
+  width: 100%;
+  background-color: var(--bg-app);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 7px 10px;
+  font-size: 12.5px;
+  outline: none;
+}
+
+.text-input:focus { border-color: var(--accent); }
+.snap-btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.save-slot-form { display: flex; gap: 8px; }
+.slot-list { display: flex; flex-direction: column; gap: 6px; max-height: 150px; overflow-y: auto; }
+
+.slot-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 6px 10px;
+}
+
+.slot-info { min-width: 0; flex: 1; }
+.slot-title { font-size: 12.5px; font-weight: 600; color: var(--text-main); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot-meta { font-size: 10.5px; color: var(--text-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.slot-actions { display: flex; gap: 6px; flex-shrink: 0; }
+
+.mini-btn {
+  background-color: var(--bg-panel);
+  color: var(--text-main);
+  border: 1px solid var(--border-subtle);
+  border-radius: 5px;
+  padding: 4px 8px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.mini-btn:hover { background-color: var(--bg-hover); border-color: var(--accent); }
+.mini-btn.danger:hover { border-color: var(--danger); color: #ffb4b4; }
+
+.preset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 8px;
+}
+
+.preset-btn {
+  text-align: left;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 8px 10px;
+  cursor: pointer;
+  transition: background-color 0.15s, border-color 0.15s;
+}
+
+.preset-btn:hover { background-color: var(--bg-hover); border-color: var(--accent); }
+.preset-name { display: block; font-size: 12.5px; font-weight: 600; color: var(--text-main); margin-bottom: 2px; }
+.preset-desc { display: block; font-size: 11px; color: var(--text-muted); }
+
+/* 深色捲軸 */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-subtle); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-strong); }
+
+@media (max-width: 640px) {
+  .shop-grid { grid-template-columns: repeat(3, 1fr); }
+}
+
+/* ============================================================================
+   [M1 新增] 貪婪骰動態列、爆牌警示與雙方積分錢包
+   ============================================================================ */
+.wallet-totals {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.wallet-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-size: 12px;
+}
+
+.wallet-val {
+  margin-left: auto;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--warning);
+}
+
+.dice-rule-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+  flex-wrap: wrap;
+}
+
+.dice-rule-bar strong {
+  color: var(--text-main);
+}
+
+.dice-risk-tag {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--border-subtle);
+}
+
+.dice-risk-tag.safe {
+  color: var(--success);
+  border-color: rgba(92, 201, 139, 0.4);
+  background-color: rgba(92, 201, 139, 0.1);
+}
+
+.dice-risk-tag.warn {
+  color: var(--warning);
+  border-color: rgba(230, 184, 92, 0.45);
+  background-color: rgba(230, 184, 92, 0.12);
+}
+
+.dice-risk-tag.danger {
+  color: #ffb4b4;
+  border-color: rgba(229, 83, 83, 0.55);
+  background-color: rgba(229, 83, 83, 0.18);
+}
+
+.dice-history-strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  min-height: 64px;
+  padding: 8px 10px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 9px;
+}
+
+.dice-empty-hint {
+  font-size: 12.5px;
+  color: var(--text-dim);
+  margin: auto;
+}
+
+.die-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  padding: 4px 8px;
+  background-color: var(--bg-panel);
+  border: 1px solid rgba(92, 201, 139, 0.45);
+  border-radius: 8px;
+}
+
+.die-chip.rolling {
+  border-color: var(--accent);
+  animation: dieShake 0.16s infinite alternate;
+}
+
+.die-chip.bust {
+  border-color: var(--danger);
+  background-color: rgba(229, 83, 83, 0.16);
+}
+
+.die-chip-face {
+  font-size: 28px;
+  line-height: 1;
+  color: #f4f7fc;
+}
+
+.die-chip-num {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-hover);
+  font-variant-numeric: tabular-nums;
+}
+
+.die-chip.bust .die-chip-num {
+  color: #ffb4b4;
+}
+
+.bust-tag {
+  color: #ff8e8e;
+  font-weight: 700;
+}
+
+/* ============================================================================
+   [M2 新增] 中立地形樣式：山丘（永久路障）與地雷（同歸於盡 / 國王禁區）
+   ============================================================================ */
+.square.terrain-hill {
+  background-image: linear-gradient(
+    135deg,
+    rgba(24, 30, 38, 0.72) 0%,
+    rgba(42, 50, 62, 0.78) 50%,
+    rgba(16, 20, 27, 0.85) 100%
+  );
+  box-shadow: inset 0 0 0 2px rgba(154, 169, 191, 0.42);
+  cursor: default;
+}
+
+.square.terrain-mine {
+  box-shadow: inset 0 0 0 1.5px rgba(235, 92, 92, 0.48);
+}
+
+.square.place-terrain-blocked {
+  cursor: not-allowed;
+}
+
+.square.place-terrain-blocked:hover::before {
+  background-color: rgba(229, 83, 83, 0.22);
+}
+
+.terrain-icon {
+  position: relative;
+  z-index: 2;
+  width: 72%;
+  height: 72%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.terrain-icon svg {
+  width: 100%;
+  height: 100%;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.55));
+}
+
+.terrain-tag {
+  position: absolute;
+  bottom: 4%;
+  left: 6%;
+  z-index: 2;
+  font-size: max(8px, calc(var(--board-size) / 8 * 0.16));
+  font-weight: 700;
+  pointer-events: none;
+  opacity: 0.9;
+}
+
+.square.terrain-hill .terrain-tag {
+  color: #cdd7e6;
+}
+
+.square.terrain-mine .terrain-tag {
+  color: #ff9c9c;
+}
+
+/* 可合法踩雷但會同歸於盡的警示圈 */
+.hint-mine {
+  position: absolute;
+  z-index: 3;
+  inset: 7%;
+  border-radius: 50%;
+  border: max(3px, calc(var(--board-size) * 0.008)) dashed rgba(245, 166, 35, 0.95);
+  box-shadow: 0 0 8px rgba(229, 83, 83, 0.55);
+  pointer-events: none;
+}
+
+.terrain-summary-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* ============================================================================
+   [M3 新增] 盤中補償骰、空降增援行動列與空降選格高亮
+   ============================================================================ */
+.comp-pill {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 1px 5px;
+  border-radius: 999px;
+  background-color: rgba(92, 141, 246, 0.14);
+  border: 1px solid rgba(92, 141, 246, 0.35);
+  color: var(--accent-hover);
+  font-variant-numeric: tabular-nums;
+}
+
+.comp-pill.has-dice {
+  background-color: rgba(92, 201, 139, 0.18);
+  border-color: rgba(92, 201, 139, 0.55);
+  color: #a9f0c7;
+}
+
+.dock-midgame-view {
+  padding: 8px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.midgame-top-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.midgame-left,
+.midgame-right {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.mid-wallet-pill {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--warning);
+  background-color: rgba(230, 184, 92, 0.12);
+  border: 1px solid rgba(230, 184, 92, 0.4);
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mid-btn {
+  padding: 4px 9px;
+  font-size: 12px;
+}
+
+.mid-feedback {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+.mid-feedback.highlight {
+  color: #a9f0c7;
+  font-weight: 600;
+}
+
+.mid-feedback.alert {
+  color: #ffb4b4;
+  font-weight: 700;
+}
+
+.midgame-shop-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding: 5px 8px;
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  border-radius: 7px;
+}
+
+.mid-shop-label {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.mid-shop-buttons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  flex: 1;
+}
+
+.airdrop-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  background-color: var(--bg-card);
+  border: 1.5px solid var(--border-subtle);
+  border-radius: 6px;
+  color: var(--text-main);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, transform 0.1s, opacity 0.15s;
+}
+
+.airdrop-btn:hover:not(:disabled) {
+  background-color: var(--bg-hover);
+  border-color: var(--accent);
+}
+
+.airdrop-btn.selected {
+  border-color: var(--success);
+  background-color: rgba(92, 201, 139, 0.22);
+  transform: translateY(-1px);
+}
+
+.airdrop-btn:disabled {
+  opacity: 0.36;
+  cursor: not-allowed;
+}
+
+.airdrop-sym {
+  font-size: 18px;
+  line-height: 1;
+  font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2",
+    "DejaVu Sans", sans-serif;
+}
+
+.airdrop-sym.white {
+  color: #f7f9fc;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+.airdrop-sym.black {
+  color: #161a22;
+  text-shadow: 0 0 3px rgba(255, 255, 255, 0.55);
+}
+
+.airdrop-cost {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--warning);
+}
+
+.mid-battle-summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-size: 11.5px;
+  color: var(--text-muted);
+  padding-top: 2px;
+}
+
+/* 棋盤空降選格模式高亮 */
+.square.airdrop-allowed {
+  box-shadow: inset 0 0 0 2px rgba(92, 201, 139, 0.72);
+  cursor: crosshair;
+}
+
+.square.airdrop-allowed::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: rgba(92, 201, 139, 0.18);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.square.airdrop-allowed:hover::before {
+  background-color: rgba(92, 201, 139, 0.42);
+}
+
+.square.airdrop-locked {
+  cursor: not-allowed;
+}
+
+.square.airdrop-locked::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-color: rgba(8, 10, 15, 0.48);
+  z-index: 1;
+  pointer-events: none;
+}
+
+/* 最近空降的棋子青綠框提示 */
+.square.last-airdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  box-shadow: inset 0 0 0 max(3px, calc(var(--board-size) * 0.0065)) rgba(92, 201, 139, 0.9);
+}
+
+.history-drop-tag {
+  font-size: 10px;
+  color: #a9f0c7;
+  background-color: rgba(92, 201, 139, 0.15);
+  border: 1px solid rgba(92, 201, 139, 0.35);
+  border-radius: 3px;
+  padding: 0 3px;
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   [M4 重構] 雙勝利條件（吃王 OR 戰損 20）：戰損進度條與接近 20 亮紅警示
+   ============================================================================ */
+.loss-meter-box {
+  margin-top: 3px;
+  padding-top: 4px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.loss-meter-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.loss-meter-val {
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.loss-bar-track {
+  width: 100%;
+  height: 6px;
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.loss-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #5677b8 0%, #6f95e8 100%);
+  transition: width 0.25s ease, background 0.2s ease;
+}
+
+.loss-meter-box.warn .loss-meter-val {
+  color: var(--warning);
+}
+
+.loss-meter-box.warn .loss-bar-fill {
+  background: linear-gradient(90deg, #d69633 0%, #f0b854 100%);
+}
+
+.loss-meter-box.danger .loss-meter-head,
+.loss-meter-box.danger .loss-meter-val {
+  color: #ff9c9c;
+  font-weight: 800;
+}
+
+.loss-meter-box.danger .loss-bar-track {
+  border-color: rgba(229, 83, 83, 0.72);
+  box-shadow: 0 0 8px rgba(229, 83, 83, 0.42);
+}
+
+.loss-meter-box.danger .loss-bar-fill {
+  background: linear-gradient(90deg, #cf3434 0%, #ff5c5c 100%);
+}
+
+.eco-card.loss-danger-card {
+  border-color: rgba(229, 83, 83, 0.82);
+  background-color: rgba(229, 83, 83, 0.14);
+  animation: lossAlertPulse 1.3s ease-in-out infinite alternate;
+}
+
+.eco-card.loss-fatal-card {
+  border-color: #ff4d4f;
+  background-color: rgba(229, 83, 83, 0.24);
+}
+
+@keyframes lossAlertPulse {
+  0% { box-shadow: 0 0 0 0 rgba(229, 83, 83, 0.18); }
+  100% { box-shadow: 0 0 10px 1px rgba(229, 83, 83, 0.45); }
+}
+
+.loss-summary-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-main);
+  font-size: 11.5px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.loss-summary-pill.danger {
+  border-color: rgba(229, 83, 83, 0.7);
+  background-color: rgba(229, 83, 83, 0.16);
+  color: #ffb8b8;
+}
+
+/* ============================================================================
+   [M5 新增] 雙方錢包行動方高亮與模式相容細節
+   ============================================================================ */
+.wallet-chip {
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.wallet-chip.active {
+  border-color: rgba(230, 184, 92, 0.72);
+  background-color: rgba(230, 184, 92, 0.1);
+}
+
+/* ============================================================================
+   [M1 調整] 公開經濟面板（雙方全程公開點數）與貪婪骰 18 點進度計量條
+   ============================================================================ */
+.public-eco-panel {
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 6px 8px;
+  margin-bottom: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.eco-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.eco-panel-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.eco-phase-tag {
+  font-size: 10px;
+  font-weight: 700;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background-color: rgba(92, 141, 246, 0.16);
+  border: 1px solid rgba(92, 141, 246, 0.4);
+  color: #cfe0ff;
+}
+
+.eco-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.eco-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+  padding: 6px 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: border-color 0.15s, background-color 0.15s;
+}
+
+.eco-card.active {
+  border-color: rgba(230, 184, 92, 0.78);
+  background-color: rgba(230, 184, 92, 0.09);
+}
+
+.eco-card.busted-card {
+  border-color: rgba(229, 83, 83, 0.45);
+}
+
+.eco-card-top {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.eco-side-name {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.eco-wallet-val {
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--warning);
+}
+
+.eco-line {
+  font-size: 10.5px;
+  color: var(--text-main);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.eco-line.dim {
+  color: var(--text-muted);
+}
+
+.eco-line .bust-inline {
+  color: #ff9494;
+  font-weight: 700;
+}
+
+/* 貪婪骰彈窗：對手公開點數條 */
+.draft-opp-public-bar {
+  background-color: rgba(92, 141, 246, 0.1);
+  border: 1px solid rgba(92, 141, 246, 0.4);
+  border-radius: 8px;
+  padding: 7px 11px;
+  font-size: 12px;
+  color: #d6e4ff;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.draft-opp-public-bar strong {
+  color: #ffffff;
+}
+
+/* 0～18 點視覺進度計量條 */
+.dice-meter-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dice-meter-track {
+  position: relative;
+  width: 100%;
+  height: 10px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  overflow: hidden;
+}
+
+.dice-meter-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.22s ease, background-color 0.2s ease;
+}
+
+.dice-meter-fill.safe {
+  background: linear-gradient(90deg, #3ea86f 0%, #5cc98b 100%);
+}
+
+.dice-meter-fill.warn {
+  background: linear-gradient(90deg, #d69d3a 0%, #f0b956 100%);
+}
+
+.dice-meter-fill.perfect {
+  background: linear-gradient(90deg, #4b83f2 0%, #6ce5ff 100%);
+}
+
+.dice-meter-fill.bust {
+  background: linear-gradient(90deg, #c93b3b 0%, #ef6666 100%);
+}
+
+.dice-meter-mark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  pointer-events: none;
+}
+
+.dice-meter-mark.mark-lock {
+  background-color: rgba(255, 118, 118, 0.9);
+}
+
+.dice-meter-mark.mark-safe {
+  background-color: rgba(230, 184, 92, 0.75);
+}
+
+.dice-meter-labels {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.dice-meter-labels .lbl-lock {
+  color: #ff9c9c;
+  font-weight: 600;
+}
+
+.dice-meter-labels .lbl-safe {
+  color: var(--warning);
+}
+
+.dice-bust-banner {
+  padding: 7px 11px;
+  border-radius: 7px;
+  background-color: rgba(229, 83, 83, 0.16);
+  border: 1px solid rgba(229, 83, 83, 0.55);
+  color: #ffc2c2;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.dice-wallet-flow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dice-total-val.spent-val {
+  color: #b7c8e8;
+}
+
+.flow-arrow {
+  color: var(--text-dim);
+  font-weight: 700;
+  font-size: 16px;
+}
+
+/* ============================================================================
+   [M3 調整] 公開補償骰潛在爆發軍費、半場分界中線與盤中補償骰回饋
+   ============================================================================ */
+.eco-burst-line {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+  padding-top: 2px;
+  border-top: 1px dashed rgba(255, 255, 255, 0.06);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.eco-burst-line.has-burst {
+  color: #a9f0c7;
+  font-weight: 600;
+}
+
+.eco-burst-line.high-burst {
+  color: #ffd082;
+  font-weight: 700;
+}
+
+.comp-all-btn {
+  border-color: rgba(92, 201, 139, 0.55);
+  color: #b7f2cf;
+  background-color: rgba(92, 201, 139, 0.14);
+  font-weight: 600;
+}
+
+.comp-all-btn:hover:not(:disabled) {
+  background-color: rgba(92, 201, 139, 0.28);
+  border-color: var(--success);
+}
+
+.mid-comp-log {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #cfe0ff;
+  background-color: rgba(92, 141, 246, 0.14);
+  border: 1px solid rgba(92, 141, 246, 0.35);
+  border-radius: 6px;
+  padding: 2px 7px;
+  font-variant-numeric: tabular-nums;
+  animation: compPop 0.22s ease-out;
+}
+
+@keyframes compPop {
+  0% { transform: scale(0.92); opacity: 0.6; }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.mid-opp-burst-pill {
+  font-size: 11px;
+  color: var(--text-muted);
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.mid-opp-burst-pill.threat-high {
+  color: #ffd082;
+  border-color: rgba(230, 184, 92, 0.55);
+  background-color: rgba(230, 184, 92, 0.12);
+  font-weight: 600;
+}
+
+.mid-opp-burst-pill.threat-mid {
+  color: #b7f2cf;
+  border-color: rgba(92, 201, 139, 0.45);
+  background-color: rgba(92, 201, 139, 0.1);
+}
+
+/* 佈陣與半場空降時標示第 4 列與第 5 列之間的半場分界線（不可越線） */
+.square.half-border-bottom {
+  border-bottom: 2.5px dashed rgba(92, 201, 139, 0.85);
+}
+
+.square.half-border-top {
+  border-top: 2.5px dashed rgba(92, 201, 139, 0.85);
+}
+
+.history-comp-tag {
+  font-size: 10px;
+  color: #cfe0ff;
+  background-color: rgba(92, 141, 246, 0.16);
+  border: 1px solid rgba(92, 141, 246, 0.38);
+  border-radius: 3px;
+  padding: 0 3px;
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   [M5 介面統合] 規則速查彈窗卡片與 AI 決策狀態視覺優化
+   ============================================================================ */
+.rules-body {
+  gap: 10px;
+}
+
+.rule-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rule-card-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent-hover);
+}
+
+.rule-card p {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.rule-card strong {
+  color: var(--text-main);
+}
+
+.rule-ai-list {
+  margin-left: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.5;
+}
+
+/* ============================================================================
+   [視覺打磨] 棋子滑動（195ms cubic-bezier 減速）與騎士拋物線跳躍動畫
+   ============================================================================ */
+.board-anim-layer {
+  position: absolute;
+  inset: 6px;
+  pointer-events: none;
+  z-index: 20;
+  overflow: visible;
+}
+
+.piece.piece-anim-hidden {
+  opacity: 0;
+}
+
+.piece.piece-victim {
+  opacity: 0.94;
+}
+
+.flying-piece {
+  position: absolute;
+  top: 0;
+  left: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.flying-piece.is-slide {
+  transition: transform 195ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.flying-piece.is-slide .flying-piece-inner {
+  filter: drop-shadow(0 5px 6px rgba(0, 0, 0, 0.44));
+}
+
+.flying-piece.is-knight {
+  transition: transform 195ms cubic-bezier(0.25, 0.9, 0.35, 1);
+}
+
+.flying-piece.is-knight .flying-piece-inner {
+  animation: knightJumpArc 195ms cubic-bezier(0.32, 0, 0.2, 1) forwards;
+}
+
+@keyframes knightJumpArc {
+  0% {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+  }
+  45% {
+    transform: translateY(-38%) scale(1.24);
+    filter: drop-shadow(0 14px 10px rgba(0, 0, 0, 0.52));
+  }
+  100% {
+    transform: translateY(0) scale(1);
+    filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.45));
+  }
+}
+
+.piece.piece-just-landed {
+  animation: pieceLandSettle 95ms ease-out;
+}
+
+@keyframes pieceLandSettle {
+  0% { transform: scale(1.06); }
+  55% { transform: scale(0.96); }
+  100% { transform: scale(1); }
+}
+
+.square.mine-blast-flash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(circle, rgba(255, 180, 70, 0.85) 0%, rgba(229, 75, 75, 0.55) 58%, transparent 100%);
+  animation: mineFlashPop 260ms ease-out forwards;
+}
+
+@keyframes mineFlashPop {
+  0% { opacity: 1; transform: scale(0.75); }
+  55% { opacity: 0.9; transform: scale(1.08); }
+  100% { opacity: 0; transform: scale(1.18); }
+}
+
+/* ============================================================================
+   [v5 三欄式穩定排版] 左側操作與戰報欄（完全與棋盤高度解耦，零跳動）
+   ============================================================================ */
+.left-pane {
+  width: var(--left-dock-width);
+  min-width: 224px;
+  flex-shrink: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--bg-panel);
+  border-right: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.left-pane-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.left-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  flex-shrink: 0;
+}
+
+.left-card-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.left-card-title {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+  letter-spacing: 0.02em;
+}
+
+.left-muted-copy {
+  font-size: 12px;
+  color: var(--text-muted);
+  line-height: 1.55;
+}
+
+.left-summary-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.dock-prep-view,
+.left-pane .dock-place-view,
+.left-pane .dock-midgame-view {
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.left-pane .dock-piece-tray {
+  min-height: 82px;
+  max-height: 220px;
+  overflow-y: auto;
+  align-content: flex-start;
+}
+
+.dock-actions-vertical {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.dock-actions-sub {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+.full-width {
+  width: 100%;
+  text-align: center;
+}
+
+.mid-comp-btn-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mid-comp-btn-row .mid-btn {
+  flex: 1;
+  padding: 6px 8px;
+}
+
+.left-pane .mid-comp-log {
+  text-align: center;
+  padding: 4px 7px;
+}
+
+.left-pane .mid-opp-burst-pill {
+  display: block;
+  width: 100%;
+  text-align: center;
+  white-space: normal;
+  line-height: 1.35;
+  padding: 4px 8px;
+  border-radius: 6px;
+}
+
+.left-pane .mid-shop-buttons {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+.left-pane .airdrop-btn {
+  justify-content: space-between;
+  padding: 5px 8px;
+  width: 100%;
+}
+
+.mid-extra-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.feedback-card {
+  min-height: 76px;
+}
+
+.left-pane .mid-feedback {
+  font-size: 12px;
+  line-height: 1.48;
+  word-break: break-word;
+}
+
+.left-pane .mid-battle-summary {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  padding-top: 0;
+}
+
+.left-pane .terrain-summary-pill,
+.left-pane .loss-summary-pill {
+  justify-content: center;
+  width: 100%;
+}
+
+.left-pane .summary-side {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.4;
+  padding: 4px 7px;
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  border-radius: 6px;
+}
+
+.left-pane .dock-summary-view {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 8px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+}
+
+/* ============================================================================
+   [v5 新增] 3D 立體六面骰盤與 300ms 翻滾＋彈跳落定動畫
+   ============================================================================ */
+.draft-dice-arena-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 10px 12px 8px;
+  background: radial-gradient(ellipse at center 68%, rgba(92, 141, 246, 0.14) 0%, rgba(16, 20, 28, 0.92) 72%);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+}
+
+.draft-dice-caption {
+  font-size: 11.5px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.dice-arena-caption {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.dice-3d-arena {
+  position: relative;
+  width: 100%;
+  height: 82px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  perspective: 520px;
+  overflow: visible;
+  user-select: none;
+}
+
+.dice-3d-arena.mini {
+  height: 64px;
+  gap: 10px;
+  background: radial-gradient(ellipse at center 74%, rgba(92, 201, 139, 0.13) 0%, rgba(14, 17, 24, 0.88) 72%);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  perspective: 420px;
+}
+
+.die3d-slot {
+  --die-size: 48px;
+  --die-half: 24px;
+  position: relative;
+  width: var(--die-size);
+  height: var(--die-size);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.dice-3d-arena.mini .die3d-slot {
+  --die-size: 36px;
+  --die-half: 18px;
+}
+
+.die3d-shadow {
+  position: absolute;
+  bottom: -7px;
+  left: 50%;
+  width: calc(var(--die-size) * 0.88);
+  height: calc(var(--die-size) * 0.24);
+  transform: translateX(-50%) scale(1);
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.65) 0%, rgba(0, 0, 0, 0) 74%);
+  pointer-events: none;
+}
+
+.die3d-slot.is-rolling .die3d-shadow {
+  animation: die3dShadow300 300ms ease-out forwards;
+}
+
+.die3d-bounce-wrap {
+  width: var(--die-size);
+  height: var(--die-size);
+  transform-style: preserve-3d;
+  position: relative;
+  z-index: 2;
+}
+
+.die3d-slot.is-rolling .die3d-bounce-wrap {
+  animation: die3dBounce300 300ms linear forwards;
+}
+
+.die3d-slot.is-bust .die3d-bounce-wrap {
+  animation: die3dBustShake 260ms ease-in-out;
+}
+
+.die3d-cube {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(-16deg) rotateY(22deg);
+  transition: transform 300ms cubic-bezier(0.18, 0.88, 0.3, 1.04);
+  will-change: transform;
+}
+
+.die3d-cube.no-transition {
+  transition: none !important;
+}
+
+.die3d-face {
+  position: absolute;
+  inset: 0;
+  border-radius: calc(var(--die-size) * 0.19);
+  background: linear-gradient(145deg, #fbfaf5 0%, #ece7db 55%, #d6cfc0 100%);
+  border: 1px solid #b8ae99;
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.88),
+    inset 0 -3px 5px rgba(72, 60, 42, 0.28);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  grid-template-rows: repeat(3, 1fr);
+  padding: calc(var(--die-size) * 0.14);
+  gap: calc(var(--die-size) * 0.04);
+  backface-visibility: hidden;
+}
+
+.die3d-slot.is-bust .die3d-face {
+  border-color: #e55353;
+  box-shadow:
+    inset 0 0 8px rgba(229, 83, 83, 0.42),
+    0 0 10px rgba(229, 83, 83, 0.35);
+}
+
+.die3d-face.face-1 { transform: rotateY(0deg) translateZ(var(--die-half)); }
+.die3d-face.face-2 { transform: rotateY(90deg) translateZ(var(--die-half)); }
+.die3d-face.face-3 { transform: rotateX(90deg) translateZ(var(--die-half)); }
+.die3d-face.face-4 { transform: rotateX(-90deg) translateZ(var(--die-half)); }
+.die3d-face.face-5 { transform: rotateY(-90deg) translateZ(var(--die-half)); }
+.die3d-face.face-6 { transform: rotateY(180deg) translateZ(var(--die-half)); }
+
+.pip {
+  width: 78%;
+  height: 78%;
+  margin: auto;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #373d4c 0%, #141720 72%);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.85), 0 0.5px 0 rgba(255, 255, 255, 0.65);
+}
+
+.pip.red {
+  width: 92%;
+  height: 92%;
+  background: radial-gradient(circle at 35% 35%, #ff6363 0%, #c42323 72%);
+}
+
+/* 3x3 骰點定位格 */
+.pip.p-tl { grid-row: 1; grid-column: 1; }
+.pip.p-tr { grid-row: 1; grid-column: 3; }
+.pip.p-ml { grid-row: 2; grid-column: 1; }
+.pip.p-mc { grid-row: 2; grid-column: 2; }
+.pip.p-mr { grid-row: 2; grid-column: 3; }
+.pip.p-bl { grid-row: 3; grid-column: 1; }
+.pip.p-br { grid-row: 3; grid-column: 3; }
+
+.die3d-extra-badge {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background-color: rgba(92, 201, 139, 0.18);
+  border: 1px solid rgba(92, 201, 139, 0.5);
+  color: #b7f2cf;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 300ms 4 連彈跳垂直軌跡（與 audio.js 4 下木骰喀啦聲同步） */
+@keyframes die3dBounce300 {
+  0%   { transform: translateY(-22px) scale(1.06); }
+  28%  { transform: translateY(2px) scale(0.95); }
+  45%  { transform: translateY(-13px) scale(1.03); }
+  62%  { transform: translateY(1px) scale(0.97); }
+  74%  { transform: translateY(-6px) scale(1.01); }
+  86%  { transform: translateY(0px) scale(0.99); }
+  93%  { transform: translateY(-2px) scale(1); }
+  100% { transform: translateY(0px) scale(1); }
+}
+
+@keyframes die3dShadow300 {
+  0%   { transform: translateX(-50%) scale(0.62); opacity: 0.35; }
+  28%  { transform: translateX(-50%) scale(1.08); opacity: 0.92; }
+  45%  { transform: translateX(-50%) scale(0.76); opacity: 0.55; }
+  62%  { transform: translateX(-50%) scale(1.04); opacity: 0.88; }
+  74%  { transform: translateX(-50%) scale(0.88); opacity: 0.72; }
+  86%  { transform: translateX(-50%) scale(1.02); opacity: 0.9; }
+  100% { transform: translateX(-50%) scale(1); opacity: 0.85; }
+}
+
+@keyframes die3dBustShake {
+  0%, 100% { transform: translateX(0); }
+  22% { transform: translateX(-5px); }
+  44% { transform: translateX(5px); }
+  66% { transform: translateX(-3px); }
+  84% { transform: translateX(3px); }
+}
+
+/* ============================================================================
+   [v6 手機版單手直向樣式] 桌面預設隱藏手機專用元件；<=900px 啟用零跳動單手版面
+   ============================================================================ */
+.mobile-only {
+  display: none !important;
+}
+
+.panel-header-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.mobile-menu-body {
+  gap: 12px;
+}
+
+.mmenu-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.mmenu-btn-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.mobile-sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  background-color: rgba(6, 8, 12, 0.68);
+  backdrop-filter: blur(3px);
+}
+
+/* 觸控加速（移除手機瀏覽器雙擊延遲與藍框閃爍） */
+.square,
+button,
+select {
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (max-width: 900px) {
+  .desktop-only-control {
+    display: none !important;
+  }
+
+  .mobile-only {
+    display: flex !important;
+  }
+
+  /* 1. 頂部固定單行控制列：回合狀態 ＋ ↩ 悔棋 ＋ 🔊 ＋ ☰ 選單 */
+  .topbar {
+    height: 46px;
+    min-height: 46px;
+    max-height: 46px;
+    padding: 4px 8px;
+    flex-wrap: nowrap;
+    gap: 6px;
+  }
+
+  .topbar-center {
+    flex: 1;
+    min-width: 0;
+    justify-content: flex-start;
+  }
+
+  .status-pill {
+    max-width: 100%;
+    padding: 4px 10px;
+    font-size: 12px;
+    gap: 6px;
+    overflow: hidden;
+  }
+
+  #status-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .topbar-right {
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .topbar-right .action-btn {
+    padding: 5px 8px;
+    min-width: 34px;
+    min-height: 34px;
+    font-size: 13px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .topbar-right .btn-label-text {
+    display: none;
+  }
+
+  /* 2. 主工作區改為純中央直向流，完全隱藏拖曳分隔條 */
+  .resizer,
+  .resizer-v,
+  .resizer-h {
+    display: none !important;
+  }
+
+  .board-pane {
+    width: 100%;
+    min-width: 0;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    overflow: hidden;
+  }
+
+  /* 3. 棋盤上下常駐 HUD 狀態條（固定高度 36px，顯示錢包、補償骰、戰損 X/20） */
+  .mobile-hud-strip {
+    height: 36px;
+    min-height: 36px;
+    max-height: 36px;
+    flex-shrink: 0;
+    padding: 0 10px;
+    background-color: var(--bg-topbar);
+    border-top: 1px solid var(--border-subtle);
+    border-bottom: 1px solid var(--border-subtle);
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    transition: background-color 0.15s, border-color 0.15s;
+  }
+
+  .mobile-hud-strip.is-active {
+    background-color: rgba(92, 141, 246, 0.12);
+    border-color: rgba(92, 141, 246, 0.45);
+  }
+
+  .mobile-hud-strip.is-danger {
+    background-color: rgba(229, 83, 83, 0.16);
+    border-color: rgba(229, 83, 83, 0.65);
+  }
+
+  .mhud-side {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+
+  .mhud-name {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-main);
+  }
+
+  .mhud-stats {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    font-variant-numeric: tabular-nums;
+    overflow: hidden;
+  }
+
+  .mhud-pill {
+    font-size: 11.5px;
+    font-weight: 700;
+    padding: 2px 7px;
+    border-radius: 999px;
+    background-color: var(--bg-card);
+    border: 1px solid var(--border-subtle);
+    white-space: nowrap;
+  }
+
+  .mhud-pill.wallet {
+    color: var(--warning);
+    border-color: rgba(230, 184, 92, 0.35);
+  }
+
+  .mhud-pill.dice {
+    color: var(--accent-hover);
+    border-color: rgba(92, 141, 246, 0.35);
+  }
+
+  .mhud-pill.dice.has-dice {
+    color: #a9f0c7;
+    background-color: rgba(92, 201, 139, 0.16);
+    border-color: rgba(92, 201, 139, 0.55);
+  }
+
+  .mhud-pill.loss {
+    color: var(--text-main);
+  }
+
+  .mhud-pill.loss.warn {
+    color: var(--warning);
+    border-color: rgba(230, 184, 92, 0.5);
+  }
+
+  .mhud-pill.loss.danger {
+    color: #ffb4b4;
+    background-color: rgba(229, 83, 83, 0.22);
+    border-color: rgba(229, 83, 83, 0.78);
+  }
+
+  .mhud-clock {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 4. 中央棋盤舞台（減小內距最大化棋盤，尺寸鎖死絕不因提示或按鈕跳動） */
+  .board-stage {
+    flex: 1;
+    min-height: 0;
+    padding: 4px;
+  }
+
+  .board-frame {
+    padding: 4px;
+    border-radius: 8px;
+  }
+
+  .board-anim-layer {
+    inset: 4px;
+  }
+
+  /* 5. 固定高度單行行動提示條（38px，容納空降取消／救援放棄） */
+  .mobile-action-banner {
+    height: 38px;
+    min-height: 38px;
+    max-height: 38px;
+    flex-shrink: 0;
+    padding: 0 10px;
+    background-color: var(--bg-panel);
+    border-bottom: 1px solid var(--border-subtle);
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .mobile-action-banner.is-airdrop {
+    background-color: rgba(92, 201, 139, 0.14);
+    border-color: rgba(92, 201, 139, 0.5);
+  }
+
+  .mobile-action-banner.is-alert {
+    background-color: rgba(229, 83, 83, 0.16);
+    border-color: rgba(229, 83, 83, 0.55);
+  }
+
+  .mobile-banner-text {
+    flex: 1;
+    min-width: 0;
+    font-size: 11.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .mobile-action-banner.is-airdrop .mobile-banner-text {
+    color: #b7f2cf;
+    font-weight: 600;
+  }
+
+  .mobile-action-banner.is-alert .mobile-banner-text {
+    color: #ffb8b8;
+    font-weight: 700;
+  }
+
+  /* 6. 底部拇指區小型圖示分頁列（固定高度 64px ＋ 安全邊距） */
+  .mobile-bottom-bar {
+    position: relative;
+    height: calc(64px + env(safe-area-inset-bottom, 0px));
+    min-height: calc(64px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(64px + env(safe-area-inset-bottom, 0px));
+    padding: 5px 8px calc(5px + env(safe-area-inset-bottom, 0px));
+    flex-shrink: 0;
+    background-color: var(--bg-topbar);
+    border-top: 1px solid var(--border-subtle);
+    align-items: stretch;
+    justify-content: space-around;
+    gap: 6px;
+    z-index: 90;
+  }
+
+  .mnav-btn {
+    flex: 1;
+    max-width: 110px;
+    border: 1px solid var(--border-subtle);
+    background-color: var(--bg-card);
+    color: var(--text-muted);
+    border-radius: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    cursor: pointer;
+    padding: 4px 2px;
+    transition: background-color 0.15s, border-color 0.15s, color 0.15s, transform 0.1s;
+  }
+
+  .mnav-btn:active {
+    transform: scale(0.96);
+  }
+
+  .mnav-btn.active {
+    background-color: rgba(92, 141, 246, 0.22);
+    border-color: var(--accent);
+    color: #ffffff;
+  }
+
+  .mnav-btn.has-alert {
+    border-color: rgba(229, 83, 83, 0.8);
+    background-color: rgba(229, 83, 83, 0.18);
+    color: #ffd0d0;
+  }
+
+  .mnav-icon-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mnav-icon {
+    font-size: 19px;
+    line-height: 1;
+  }
+
+  .mnav-label {
+    font-size: 10.5px;
+    font-weight: 600;
+    line-height: 1.1;
+  }
+
+  .mnav-badge {
+    position: absolute;
+    top: -4px;
+    right: -12px;
+    min-width: 16px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 999px;
+    background-color: var(--success);
+    color: #0b1610;
+    font-size: 10px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 7. 手機佈陣專用固定高度托盤（102px = 38px 提示條 + 64px 圖示列，切換零跳動） */
+  .mobile-place-bar {
+    position: relative;
+    height: calc(102px + env(safe-area-inset-bottom, 0px));
+    min-height: calc(102px + env(safe-area-inset-bottom, 0px));
+    max-height: calc(102px + env(safe-area-inset-bottom, 0px));
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    flex-shrink: 0;
+    background-color: var(--bg-panel);
+    border-top: 1px solid var(--border-strong);
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    z-index: 90;
+  }
+
+  .mplace-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .mplace-btns {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .mplace-confirm {
+    padding: 4px 10px;
+    font-size: 12px;
+  }
+
+  .mplace-tray {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    padding: 3px 2px;
+    min-height: 44px;
+    flex-wrap: nowrap;
+  }
+
+  .mplace-tray .tray-chip {
+    flex-shrink: 0;
+    padding: 4px 9px;
+  }
+
+  .mplace-tray .tray-done-msg {
+    font-size: 12px;
+    white-space: nowrap;
+  }
+
+  /* 8. 預設隱藏左右桌面側欄；點底部圖示時以浮層分頁形式彈出，完全不擠壓棋盤 */
+  .left-pane,
+  .sidebar-pane {
+    display: none !important;
+  }
+
+  /* 浮層分頁 A：🎲 行動（3D 補償骰盤 ＋ 半場空降商店 ＋ 提示，隱藏地形戰報） */
+  body[data-mobile-sheet="action"] .left-pane {
+    display: flex !important;
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    min-width: 0;
+    max-height: 72dvh;
+    z-index: 85;
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72);
+    animation: mobileSheetUp 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  body[data-mobile-sheet="action"] .mobile-hide-card {
+    display: none !important;
+  }
+
+  /* 浮層分頁 B & C 共用容器：#sidebar-pane 浮層化 */
+  body[data-mobile-sheet="economy"] .sidebar-pane,
+  body[data-mobile-sheet="captured"] .sidebar-pane {
+    display: flex !important;
+    position: fixed;
+    left: 10px;
+    right: 10px;
+    bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+    width: auto;
+    min-width: 0;
+    max-height: 72dvh;
+    z-index: 85;
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.72);
+    animation: mobileSheetUp 160ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .sidebar-pane .desktop-panel-header {
+    display: none !important;
+  }
+
+  /* 浮層分頁 B：📊 經濟戰報（只留公開經濟、爆發軍費與戰損進度，移除地形與開局骰點） */
+  body[data-mobile-sheet="economy"] .panel-top {
+    flex: 1 1 auto !important;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  body[data-mobile-sheet="economy"] .metrics-box {
+    border-bottom: none;
+    padding: 12px;
+  }
+
+  body[data-mobile-sheet="economy"] .metrics-row,
+  body[data-mobile-sheet="economy"] .clock-totals,
+  body[data-mobile-sheet="economy"] .eval-bar-wrap,
+  body[data-mobile-sheet="economy"] .history-wrap,
+  body[data-mobile-sheet="economy"] .panel-bottom,
+  body[data-mobile-sheet="economy"] .eco-open-line,
+  body[data-mobile-sheet="economy"] .eco-open-flow {
+    display: none !important;
+  }
+
+  body[data-mobile-sheet="economy"] .public-eco-panel {
+    margin-bottom: 0;
+    padding: 8px;
+  }
+
+  /* 浮層分頁 C：⚔️ 棋譜陣亡（依指定只保留盤面評分條與雙方陣亡棋子） */
+  body[data-mobile-sheet="captured"] .panel-top {
+    flex: 0 0 auto !important;
+    min-height: 0;
+  }
+
+  body[data-mobile-sheet="captured"] .metrics-box {
+    padding: 10px 12px;
+  }
+
+  body[data-mobile-sheet="captured"] .metrics-row {
+    grid-template-columns: 1fr;
+    margin-bottom: 8px;
+  }
+
+  body[data-mobile-sheet="captured"] .timer-card-only,
+  body[data-mobile-sheet="captured"] .clock-totals,
+  body[data-mobile-sheet="captured"] .public-eco-panel,
+  body[data-mobile-sheet="captured"] .history-wrap {
+    display: none !important;
+  }
+
+  body[data-mobile-sheet="captured"] .panel-bottom {
+    flex: 1 1 auto !important;
+    min-height: 120px;
+  }
+
+  @keyframes mobileSheetUp {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  /* 9. 手機彈窗精簡適配（貪婪骰與購棋、升變、快照、規則） */
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .modal-body {
+    padding: 12px;
+    gap: 12px;
+  }
+
+  .dice-stage {
+    padding: 10px;
+    gap: 9px;
+  }
+
+  .dice-summary-bar {
+    gap: 8px;
+  }
+
+  .dice-roll-controls {
+    width: 100%;
+  }
+
+  .dice-roll-controls .action-btn {
+    flex: 1;
+    padding: 9px 10px;
+    font-size: 13px;
+  }
+
+  .shop-grid {
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
+  }
+
+  .shop-card {
+    padding: 8px 4px;
+  }
+
+  .shop-symbol {
+    font-size: 28px;
+  }
+
+  .shop-footer {
+    flex-direction: column;
+    align-items: stretch;
+  }
+}

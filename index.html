@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#151820" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="死線增援" />
+  <title>死線增援｜Redline Chess</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/x-icon" href="icons/app.ico" />
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- =======================================================================
+       頂部控制列：玩法切換（骰子組軍 / 標準開局）、模式、陣營、狀態與工具
+       ======================================================================= -->
+  <header class="topbar">
+    <div class="topbar-left desktop-only-control">
+      <h1 class="app-title">死線增援 <span class="badge">REDLINE</span></h1>
+
+      <!-- 玩法切換：保留標準開局與骰子組軍 -->
+      <label class="control-group">
+        <span class="control-label">玩法</span>
+        <select id="variant-select" class="select-input">
+          <option value="draft" selected>🎲 骰子組軍（變體）</option>
+          <option value="standard">♟ 標準開局</option>
+        </select>
+      </label>
+
+      <!-- 對戰模式選單 -->
+      <label class="control-group">
+        <span class="control-label">模式</span>
+        <select id="mode-select" class="select-input">
+          <option value="ai-2" selected>玩家 vs AI（Lv.2 穩健期望）</option>
+          <option value="ai-1">玩家 vs AI（Lv.1 直覺亂賭）</option>
+          <option value="ai-3">玩家 vs AI（Lv.3 精算雙勝）</option>
+          <option value="pvp">雙人本機（盲擺對決）</option>
+        </select>
+      </label>
+
+      <!-- 執白 / 執黑 熱切換（自己操作的棋子永遠在下方） -->
+      <div class="control-group">
+        <span class="control-label">陣營</span>
+        <div class="segmented-control" role="group" aria-label="選擇執棋陣營">
+          <button id="btn-side-w" class="seg-btn active" type="button">執白</button>
+          <button id="btn-side-b" class="seg-btn" type="button">執黑</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- 中間：目前狀態提示（手機版靠左固定單行顯示） -->
+    <div class="topbar-center">
+      <div id="status-pill" class="status-pill">
+        <span id="status-dot" class="status-dot white"></span>
+        <span id="status-text">準備搖骰組軍</span>
+      </div>
+    </div>
+
+    <!-- 右側：功能按鈕（手機版固定單行只留 ↩ 悔棋 ＋ 🔊 ＋ ☰ 選單） -->
+    <div class="topbar-right">
+      <button id="btn-rules" class="action-btn desktop-only-control" type="button" title="查看 M1～M5 規則與各難度 AI 特性">
+        ❓ 規則
+      </button>
+      <button id="btn-snapshot" class="action-btn desktop-only-control" type="button" title="匯出 / 匯入盤面快照（FEN 與瀏覽器存檔）">
+        📋 盤面快照
+      </button>
+      <button id="btn-undo" class="action-btn" type="button" title="退回上一步（對戰 AI 時自動退兩步，並扣除該步耗時）">
+        ↩ 悔棋
+      </button>
+      <button id="btn-sound" class="action-btn icon-btn" type="button" title="開關音效">
+        🔊 <span class="btn-label-text">音效</span>
+      </button>
+      <button id="btn-reset" class="action-btn primary desktop-only-control" type="button" title="重新開始（骰子組軍將重新搖骰）">
+        ↻ 重新開始
+      </button>
+      <button id="btn-mobile-menu" class="action-btn icon-btn mobile-only" type="button" title="開啟設定與功能選單" aria-label="選單">
+        ☰
+      </button>
+    </div>
+  </header>
+
+  <!-- =======================================================================
+       主工作區（三欄式穩定排版）：左操作與戰報欄 ｜ 中央鎖定比例棋盤 ｜ 右數據與陣亡欄
+       ======================================================================= -->
+  <main id="workspace" class="workspace">
+    <!-- 最左側欄：佈陣托盤 / 盤中補償骰（含 3D 迷你骰盤） / 半場空降增援 / 地形與戰報（標準開局自動隱藏） -->
+    <aside id="left-pane" class="left-pane" aria-label="佈陣與盤中行動欄">
+      <div class="panel-header">
+        <span id="left-pane-title" class="panel-title">盤中行動與戰報</span>
+        <div class="panel-header-right">
+          <span id="left-pane-phase" class="muted-tag">組軍中</span>
+          <button id="btn-left-sheet-close" class="modal-close mobile-only" type="button" title="關閉">✕</button>
+        </div>
+      </div>
+
+      <div id="draft-dock" class="left-pane-body">
+        <!-- 組軍搖骰／購棋期間的佔位狀態卡（維持三欄寬度鎖定，關閉彈窗後棋盤零跳動） -->
+        <div id="dock-prep-view" class="dock-prep-view hidden">
+          <div class="left-card">
+            <div class="left-card-title">🎲 骰子組軍準備中</div>
+            <p class="left-muted-copy">完成置中視窗的貪婪搖骰與兌換棋子後，將自動切換至此側欄進行己方半場佈陣。</p>
+            <div id="dock-prep-terrain" class="left-summary-stack"></div>
+          </div>
+        </div>
+
+        <!-- 佈陣模式內容（直向排列，文字換行僅在側欄內部捲動） -->
+        <div id="dock-place-view" class="dock-place-view hidden">
+          <div class="left-card">
+            <div class="left-card-head">
+              <span id="dock-side-badge" class="dock-badge">白方佈陣</span>
+            </div>
+            <div id="dock-dice-summary" class="dock-dice-text">🎲 0+0+0 = 0 分</div>
+            <div id="dock-hint" class="dock-hint">點擊亮色空位放置（避開山丘／地雷），點已放棋子可收回</div>
+          </div>
+
+          <div class="left-card">
+            <div class="left-card-title">待擺棋子托盤</div>
+            <div id="dock-piece-tray" class="dock-piece-tray">
+              <!-- 由 ui.js 動態填入待擺棋子按鈕 -->
+            </div>
+          </div>
+
+          <div class="dock-actions-vertical">
+            <button id="btn-dock-confirm" class="action-btn primary large-btn full-width" type="button" disabled>完成佈陣</button>
+            <div class="dock-actions-sub">
+              <button id="btn-dock-auto-place" class="mini-btn" type="button" title="將尚未擺放的棋子隨機填入己方半場">隨機擺完</button>
+              <button id="btn-dock-clear" class="mini-btn" type="button" title="將已擺棋子全部收回合手">清空重擺</button>
+              <button id="btn-dock-back-shop" class="mini-btn" type="button" title="返回商店調整購買棋子（保留骰點）">返回購棋</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- [M3 / M4] 開戰後盤中行動欄：補償骰（含 3D 骰盤）、半場空降增援、提示區與地形戰報 -->
+        <div id="dock-midgame-view" class="dock-midgame-view hidden">
+          <!-- 行動方與錢包 -->
+          <div class="left-card">
+            <div class="left-card-head">
+              <span id="mid-turn-badge" class="dock-badge">白方自由行動</span>
+              <span id="mid-wallet-pill" class="mid-wallet-pill">💰 0 分</span>
+            </div>
+            <div id="mid-opp-burst-pill" class="mid-opp-burst-pill" title="公開顯示對手目前錢包與剩餘補償骰可產生的潛在爆發軍費"></div>
+          </div>
+
+          <!-- 盤中補償骰 ＋ 固定高度 3D 迷你骰盤 -->
+          <div class="left-card">
+            <div class="left-card-head">
+              <span class="left-card-title">🎲 盤中補償骰（不爆牌）</span>
+              <span id="mid-dice-caption" class="dice-arena-caption">1d6 入錢包</span>
+            </div>
+
+            <div id="mid-dice-arena" class="dice-3d-arena mini" aria-label="補償骰 3D 骰盤">
+              <!-- 由 ui.js 放入 3D 立體六面骰 -->
+            </div>
+
+            <div class="mid-comp-btn-row">
+              <button id="btn-comp-roll" class="action-btn primary mid-btn" type="button" disabled title="每陣亡 1 顆己方棋子獲得 1 次補償骰（擲 1 顆六面骰 1～6 分直接入錢包，盤中不爆牌、不結束回合）">
+                🎲 擲補償骰 ×0
+              </button>
+              <button id="btn-comp-roll-all" class="mini-btn comp-all-btn hidden" type="button" title="一次擲完所有累積補償骰（每顆 1～6 分，盤中絕不爆牌）">
+                ⚡ 全擲
+              </button>
+            </div>
+            <div id="mid-comp-roll-log" class="mid-comp-log hidden"></div>
+          </div>
+
+          <!-- 半場空降增援商店 -->
+          <div class="left-card">
+            <div class="left-card-head">
+              <span id="mid-shop-label" class="left-card-title">🪂 半場增援（白 1–4 列）</span>
+            </div>
+            <div id="mid-shop-buttons" class="mid-shop-buttons">
+              <!-- 由 ui.js 動態填入 兵(1) 馬(3) 象(3) 車(5) 后(9) 空降按鈕 -->
+            </div>
+            <div class="mid-extra-actions">
+              <button id="btn-airdrop-cancel" class="mini-btn full-width hidden" type="button">取消空降選格 (Esc)</button>
+              <button id="btn-concede-rescue" class="mini-btn danger full-width hidden" type="button" title="放棄空降救援，直接結算將死／逼和">🏳 放棄空降救援</button>
+            </div>
+          </div>
+
+          <!-- 固定位置即時訊息框 -->
+          <div class="left-card feedback-card">
+            <div class="left-card-title">📌 行動提示</div>
+            <div id="mid-feedback" class="mid-feedback">移子前可自由擲補償骰或空降買棋</div>
+          </div>
+
+          <!-- 地形與開局骰點戰報（桌面左側欄保留；手機版行動分頁隱藏以保持精簡） -->
+          <div class="left-card mobile-hide-card">
+            <div class="left-card-title">⛰ 地形與戰報</div>
+            <div id="mid-battle-summary" class="mid-battle-summary"></div>
+          </div>
+        </div>
+
+        <!-- 備用精簡戰報視圖 -->
+        <div id="dock-summary-view" class="dock-summary-view hidden">
+          <div id="dock-battle-summary" class="dock-battle-summary"></div>
+          <button id="btn-dock-hide" class="modal-close" type="button" title="收合戰報">✕</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- 左側垂直拖曳分隔條（僅於玩家主動拖曳時調整左側欄與棋盤比例） -->
+    <div
+      id="resizer-v-left"
+      class="resizer resizer-v"
+      role="separator"
+      aria-orientation="vertical"
+      title="按住左右拖曳調整左側行動欄與棋盤比例"
+    ></div>
+
+    <!-- 中央純棋盤區（手機版內含上下固定高度 HUD 條、固定高度提示條與底部圖示列，棋盤零跳動） -->
+    <section id="board-pane" class="board-pane" aria-label="西洋棋棋盤區">
+      <!-- [手機版常駐] 對手狀態條：錢包、補償骰、戰損 X/20 -->
+      <div id="mobile-hud-top" class="mobile-hud-strip mobile-only">
+        <div class="mhud-side">
+          <span id="mhud-top-dot" class="clock-dot black"></span>
+          <span id="mhud-top-name" class="mhud-name">黑方</span>
+        </div>
+        <div id="mhud-top-eco" class="mhud-stats">
+          <span id="mhud-top-wallet" class="mhud-pill wallet">💰0</span>
+          <span id="mhud-top-dice" class="mhud-pill dice">🎲0</span>
+          <span id="mhud-top-loss" class="mhud-pill loss">戰損 0/20</span>
+        </div>
+        <span id="mhud-top-clock" class="mhud-clock hidden">⏱ 00:00</span>
+      </div>
+
+      <div id="board-stage" class="board-stage">
+        <div id="board-frame" class="board-frame">
+          <div id="chess-board" class="chess-board" role="grid" aria-label="8x8 西洋棋盤">
+            <!-- 由 ui.js 動態產生 64 個格子 -->
+          </div>
+        </div>
+      </div>
+
+      <!-- [手機版常駐] 己方狀態條：錢包、補償骰、戰損 X/20 -->
+      <div id="mobile-hud-bottom" class="mobile-hud-strip mobile-only">
+        <div class="mhud-side">
+          <span id="mhud-bot-dot" class="clock-dot white"></span>
+          <span id="mhud-bot-name" class="mhud-name">白方</span>
+        </div>
+        <div id="mhud-bot-eco" class="mhud-stats">
+          <span id="mhud-bot-wallet" class="mhud-pill wallet">💰0</span>
+          <span id="mhud-bot-dice" class="mhud-pill dice">🎲0</span>
+          <span id="mhud-bot-loss" class="mhud-pill loss">戰損 0/20</span>
+        </div>
+        <span id="mhud-bot-clock" class="mhud-clock hidden">⏱ 00:00</span>
+      </div>
+
+      <!-- [手機版常駐] 固定高度單行行動提示條（空降取消／救援放棄不造成棋盤跳動） -->
+      <div id="mobile-action-banner" class="mobile-action-banner mobile-only">
+        <span id="mobile-banner-text" class="mobile-banner-text">點棋子落子，或點下方 🎲 行動</span>
+        <button id="btn-mobile-cancel-airdrop" class="mini-btn hidden" type="button">取消空降</button>
+        <button id="btn-mobile-concede-rescue" class="mini-btn danger hidden" type="button">放棄救援</button>
+      </div>
+
+      <!-- [手機版佈陣專用] 固定高度待擺棋子條（與 提示條+圖示列 等高，開戰切換零跳動） -->
+      <div id="mobile-place-bar" class="mobile-place-bar mobile-only hidden">
+        <div class="mplace-top">
+          <span id="mobile-place-badge" class="dock-badge">白方佈陣</span>
+          <div class="mplace-btns">
+            <button id="btn-mobile-place-auto" class="mini-btn" type="button">隨機</button>
+            <button id="btn-mobile-place-clear" class="mini-btn" type="button">清空</button>
+            <button id="btn-mobile-place-shop" class="mini-btn" type="button">購棋</button>
+            <button id="btn-mobile-place-confirm" class="action-btn primary mplace-confirm" type="button" disabled>完成</button>
+          </div>
+        </div>
+        <div id="mobile-place-tray" class="mplace-tray"></div>
+      </div>
+
+      <!-- [手機版常駐] 底部拇指區小型圖示分頁鈕 -->
+      <nav id="mobile-bottom-bar" class="mobile-bottom-bar mobile-only" aria-label="手機快捷分頁列">
+        <button id="btn-mnav-action" class="mnav-btn" type="button">
+          <span class="mnav-icon-wrap">
+            <span class="mnav-icon">🎲</span>
+            <span id="mnav-dice-badge" class="mnav-badge hidden">0</span>
+          </span>
+          <span class="mnav-label">行動</span>
+        </button>
+        <button id="btn-mnav-economy" class="mnav-btn" type="button">
+          <span class="mnav-icon-wrap"><span class="mnav-icon">📊</span></span>
+          <span class="mnav-label">經濟戰報</span>
+        </button>
+        <button id="btn-mnav-captured" class="mnav-btn" type="button">
+          <span class="mnav-icon-wrap"><span class="mnav-icon">⚔️</span></span>
+          <span class="mnav-label">棋譜陣亡</span>
+        </button>
+        <button id="btn-mnav-menu" class="mnav-btn" type="button">
+          <span class="mnav-icon-wrap"><span class="mnav-icon">⚙️</span></span>
+          <span class="mnav-label">設定</span>
+        </button>
+      </nav>
+    </section>
+
+    <!-- 右側垂直拖曳分隔條（調整中央棋盤與右側數據欄寬度） -->
+    <div
+      id="resizer-v"
+      class="resizer resizer-v"
+      role="separator"
+      aria-orientation="vertical"
+      title="按住左右拖曳調整棋盤與側欄比例"
+    ></div>
+
+    <!-- 右側欄：上方（評分 / 計時 / 走法紀錄） + 水平分隔條 + 下方（陣亡棋子） -->
+    <aside id="sidebar-pane" class="sidebar-pane">
+      <!-- [手機版浮層標題列] 依開啟分頁切換為「經濟戰報」或「評分與陣亡」 -->
+      <div class="panel-header mobile-sheet-header mobile-only">
+        <span id="mobile-sidebar-sheet-title" class="panel-title">經濟戰報</span>
+        <button id="btn-right-sheet-close" class="modal-close" type="button" title="關閉">✕</button>
+      </div>
+
+      <!-- 右側上方視窗 -->
+      <section id="panel-top" class="side-panel panel-top">
+        <div class="panel-header desktop-panel-header">
+          <span class="panel-title">對局數據與走法紀錄</span>
+          <span id="move-count-badge" class="muted-tag">第 0 步</span>
+        </div>
+
+        <!-- 評分、玩家計時與 AI 思考耗時區 -->
+        <div class="metrics-box">
+          <div class="metrics-row">
+            <div class="metric-card eval-card-only">
+              <div class="metric-label">盤面評分（白＋ / 黑－）</div>
+              <div id="eval-value" class="metric-value">0.00</div>
+              <div id="eval-sub" class="metric-sub">骰子組軍</div>
+            </div>
+            <div class="metric-card timer-card-only">
+              <div class="metric-label">當步思考 / AI 耗時</div>
+              <div id="turn-timer" class="metric-value">0.0 s</div>
+              <div id="ai-stat-sub" class="metric-sub">AI 上步：-</div>
+            </div>
+          </div>
+
+          <!-- 白方 / 黑方 累計思考總時間 -->
+          <div class="clock-totals">
+            <div id="clock-w-box" class="clock-chip active">
+              <span class="clock-dot white"></span>
+              <span class="clock-name">白方累計</span>
+              <span id="total-time-w" class="clock-val">00:00</span>
+            </div>
+            <div id="clock-b-box" class="clock-chip">
+              <span class="clock-dot black"></span>
+              <span class="clock-name">黑方累計</span>
+              <span id="total-time-b" class="clock-val">00:00</span>
+            </div>
+          </div>
+
+          <!-- [M1 調整] 公開經濟面板（全程公開雙方軍費、花費、零頭錢包與補償骰；標準開局時自動隱藏） -->
+          <div id="public-economy-panel" class="public-eco-panel">
+            <div class="eco-panel-head">
+              <span class="eco-panel-title">💰 公開經濟面板（雙方點數全程公開）</span>
+              <span id="eco-phase-tag" class="eco-phase-tag">組軍中</span>
+            </div>
+
+            <div class="eco-grid">
+              <div id="wallet-w-box" class="eco-card">
+                <div class="eco-card-top">
+                  <span class="clock-dot white"></span>
+                  <span class="eco-side-name">白方</span>
+                  <span id="comp-dice-w" class="comp-pill" title="白方累積補償骰次數">🎲0</span>
+                  <span id="wallet-w" class="eco-wallet-val">0 分</span>
+                </div>
+                <div id="eco-open-w" class="eco-line eco-open-line">開局：等待搖骰</div>
+                <div id="eco-flow-w" class="eco-line dim">花費 0｜零頭 0</div>
+                <div id="eco-burst-w" class="eco-burst-line">補償骰 0｜即時 0 分</div>
+                <!-- [M4] 白方戰損進度條（達 20 分即黑方殲滅勝） -->
+                <div id="loss-box-w" class="loss-meter-box">
+                  <div class="loss-meter-head">
+                    <span>戰損</span>
+                    <span id="loss-text-w" class="loss-meter-val">0 / 20</span>
+                  </div>
+                  <div class="loss-bar-track">
+                    <div id="loss-bar-w" class="loss-bar-fill" style="width: 0%;"></div>
+                  </div>
+                </div>
+              </div>
+
+              <div id="wallet-b-box" class="eco-card">
+                <div class="eco-card-top">
+                  <span class="clock-dot black"></span>
+                  <span class="eco-side-name">黑方</span>
+                  <span id="comp-dice-b" class="comp-pill" title="黑方累積補償骰次數">🎲0</span>
+                  <span id="wallet-b" class="eco-wallet-val">0 分</span>
+                </div>
+                <div id="eco-open-b" class="eco-line eco-open-line">開局：等待搖骰</div>
+                <div id="eco-flow-b" class="eco-line dim">花費 0｜零頭 0</div>
+                <div id="eco-burst-b" class="eco-burst-line">補償骰 0｜即時 0 分</div>
+                <!-- [M4] 黑方戰損進度條（達 20 分即白方殲滅勝） -->
+                <div id="loss-box-b" class="loss-meter-box">
+                  <div class="loss-meter-head">
+                    <span>戰損</span>
+                    <span id="loss-text-b" class="loss-meter-val">0 / 20</span>
+                  </div>
+                  <div class="loss-bar-track">
+                    <div id="loss-bar-b" class="loss-bar-fill" style="width: 0%;"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 視覺化局勢條 -->
+          <div class="eval-bar-wrap" title="白色比例代表白方優勢，深色代表黑方優勢">
+            <div id="eval-bar-white" class="eval-bar-white" style="width: 50%;"></div>
+          </div>
+        </div>
+
+        <!-- 走法紀錄捲動列表 -->
+        <div class="history-wrap">
+          <div class="history-head">
+            <span>#</span>
+            <span>白方（耗時）</span>
+            <span>黑方（耗時）</span>
+          </div>
+          <div id="move-history" class="history-list">
+            <div class="empty-hint">尚未落子，完成組軍後開始對局</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 水平拖曳分隔條（調整右側上下視窗高度） -->
+      <div
+        id="resizer-h"
+        class="resizer resizer-h"
+        role="separator"
+        aria-orientation="horizontal"
+        title="按住上下拖曳調整紀錄區與陣亡區高度"
+      ></div>
+
+      <!-- 右側下方視窗：陣亡棋子 -->
+      <section id="panel-bottom" class="side-panel panel-bottom">
+        <div class="panel-header">
+          <span class="panel-title">陣亡棋子</span>
+          <span id="material-diff" class="muted-tag">子力均勢</span>
+        </div>
+
+        <div class="captured-body">
+          <div class="captured-group">
+            <div class="captured-label">
+              <span>白方陣亡（黑方俘獲）</span>
+              <span id="cap-white-count" class="cap-count">0</span>
+            </div>
+            <div id="captured-white" class="captured-list">
+              <span class="empty-inline">無</span>
+            </div>
+          </div>
+
+          <div class="captured-group">
+            <div class="captured-label">
+              <span>黑方陣亡（白方俘獲）</span>
+              <span id="cap-black-count" class="cap-count">0</span>
+            </div>
+            <div id="captured-black" class="captured-list">
+              <span class="empty-inline">無</span>
+            </div>
+          </div>
+        </div>
+      </section>
+    </aside>
+  </main>
+
+  <!-- [手機版浮層遮罩] 點空白處關閉目前開啟的底部彈出分頁 -->
+  <div id="mobile-sheet-backdrop" class="mobile-sheet-backdrop hidden" aria-hidden="true"></div>
+
+  <!-- =======================================================================
+       彈窗 0（手機版設定選單）：收納玩法、模式、陣營、規則、快照與重新開始
+       ======================================================================= -->
+  <div id="mobile-menu-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="mobile-menu-title">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="mobile-menu-title" class="modal-title">⚙️ 死線增援｜設定選單</h2>
+        <button id="mobile-menu-close" class="modal-close" type="button" title="關閉">✕</button>
+      </div>
+      <div class="modal-body mobile-menu-body">
+        <div class="mmenu-field">
+          <label for="m-variant-select" class="snap-label">玩法模式</label>
+          <select id="m-variant-select" class="select-input full-width">
+            <option value="draft" selected>🎲 骰子組軍（變體）</option>
+            <option value="standard">♟ 標準開局</option>
+          </select>
+        </div>
+
+        <div class="mmenu-field">
+          <label for="m-mode-select" class="snap-label">對戰模式 / AI 難度</label>
+          <select id="m-mode-select" class="select-input full-width">
+            <option value="ai-2" selected>玩家 vs AI（Lv.2 穩健期望）</option>
+            <option value="ai-1">玩家 vs AI（Lv.1 直覺亂賭）</option>
+            <option value="ai-3">玩家 vs AI（Lv.3 精算雙勝）</option>
+            <option value="pvp">雙人本機（盲擺對決）</option>
+          </select>
+        </div>
+
+        <div class="mmenu-field">
+          <span class="snap-label">執棋陣營（己方永遠在下方）</span>
+          <div class="segmented-control full-width" role="group" aria-label="手機選擇執棋陣營">
+            <button id="btn-m-side-w" class="seg-btn active" type="button" style="flex:1;">執白</button>
+            <button id="btn-m-side-b" class="seg-btn" type="button" style="flex:1;">執黑</button>
+          </div>
+        </div>
+
+        <div class="mmenu-btn-grid">
+          <button id="btn-m-rules" class="action-btn large-btn" type="button">❓ 規則速查</button>
+          <button id="btn-m-snapshot" class="action-btn large-btn" type="button">📋 盤面快照</button>
+        </div>
+
+        <button id="btn-m-reset" class="action-btn primary large-btn full-width" type="button">
+          ↻ 重新開始新局
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       彈窗 1（v3 核心）：骰子組軍視窗（步驟 1 搖骰子 -> 步驟 2 兌換棋子 -> 縮至左下方佈陣）
+       ======================================================================= -->
+  <div id="draft-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="draft-modal-title">
+    <div class="modal-card modal-draft">
+      <div class="modal-header">
+        <div class="draft-header-left">
+          <span id="draft-side-pill" class="dock-badge">白方組軍</span>
+          <h2 id="draft-modal-title" class="modal-title">步驟 1 / 2：搖骰子決定軍費積分</h2>
+        </div>
+        <button id="btn-switch-standard" class="mini-btn" type="button" title="改玩標準西洋棋開局">改玩標準開局</button>
+      </div>
+
+      <div class="modal-body">
+        <!-- [M1 調整] 對手公開點數橫條（當對手已完成組軍時即時公開點數，不洩露棋種） -->
+        <div id="draft-opp-public-bar" class="draft-opp-public-bar hidden"></div>
+
+        <!-- [M1] 貪婪骰子區（18 點上限 / 超過爆牌鎖 10 分 / 零頭保留錢包） -->
+        <div class="dice-stage">
+          <div class="dice-rule-bar">
+            <span>上限 <strong>18 分</strong>｜超過 18 分立即爆牌，強制鎖定 <strong>10 分</strong></span>
+            <span id="dice-risk-tag" class="dice-risk-tag safe">下骰風險：0%｜期望 3.5 分</span>
+          </div>
+
+          <!-- 0～18 點視覺計量條（含 10 分爆牌鎖定刻度與 12 分安全界線） -->
+          <div class="dice-meter-wrap" title="0～12 分絕對安全，13～17 分有爆牌風險，超過 18 分立即鎖定為 10 分">
+            <div class="dice-meter-track">
+              <div id="dice-meter-fill" class="dice-meter-fill safe" style="width: 0%;"></div>
+              <span class="dice-meter-mark mark-lock" style="left: 55.56%;" title="爆牌鎖定點：10 分"></span>
+              <span class="dice-meter-mark mark-safe" style="left: 66.67%;" title="安全上限：12 分"></span>
+            </div>
+            <div class="dice-meter-labels">
+              <span>0</span>
+              <span class="lbl-lock">10（爆牌鎖定）</span>
+              <span class="lbl-safe">12 安全</span>
+              <span>18 上限</span>
+            </div>
+          </div>
+
+          <!-- 爆牌醒目橫幅 -->
+          <div id="dice-bust-banner" class="dice-bust-banner hidden"></div>
+
+          <!-- [3D 真實骰盤] 300ms 3D 翻滾＋彈跳落定立體六面骰 -->
+          <div class="draft-dice-arena-box">
+            <div id="draft-dice-arena" class="dice-3d-arena" aria-label="開局貪婪骰 3D 骰盤">
+              <!-- 由 ui.js 建立 3D 立體六面骰 -->
+            </div>
+            <div id="draft-dice-caption" class="draft-dice-caption">按下「擲第 1 顆骰子」開始擲骰</div>
+          </div>
+
+          <div id="dice-history-strip" class="dice-history-strip">
+            <span class="dice-empty-hint">已擲點數紀錄將顯示於此</span>
+          </div>
+
+          <div class="dice-summary-bar">
+            <div class="dice-total-box">
+              <span class="dice-total-label">開局軍費積分</span>
+              <span id="draft-total-pts" class="dice-total-val">0 分</span>
+            </div>
+            <div id="dice-roll-controls" class="dice-roll-controls">
+              <button id="btn-roll-next" class="action-btn primary large-btn" type="button">🎲 擲第 1 顆骰子</button>
+              <button id="btn-roll-stop" class="action-btn large-btn" type="button" disabled>✋ 見好就收</button>
+            </div>
+            <div id="dice-wallet-flow" class="dice-wallet-flow hidden">
+              <div class="dice-total-box">
+                <span class="dice-total-label">購棋已花</span>
+                <span id="draft-spent-pts" class="dice-total-val spent-val">0 分</span>
+              </div>
+              <span class="flow-arrow">→</span>
+              <div id="dice-rem-box" class="dice-total-box">
+                <span class="dice-total-label">保留進錢包</span>
+                <span id="draft-rem-pts" class="dice-total-val accent">0 分</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 商店區（貪婪骰停手或爆牌後自動展開） -->
+        <div id="draft-shop-section" class="shop-section hidden">
+          <div class="shop-header-row">
+            <span class="snap-label">兌換棋子（無數量上限・附贈免費國王 ×1）</span>
+            <div class="shop-quick-btns">
+              <button id="btn-shop-random" class="mini-btn" type="button">隨機配兵</button>
+              <button id="btn-shop-clear" class="mini-btn" type="button">清空重選</button>
+            </div>
+          </div>
+
+          <div id="shop-grid" class="shop-grid">
+            <!-- 由 ui.js 填入 P(1), N(3), B(3), R(5), Q(9) 購買卡片 -->
+          </div>
+
+          <div class="shop-footer">
+            <div id="shop-roster-preview" class="shop-roster-preview">
+              已選陣容：免費國王 ×1
+            </div>
+            <button id="btn-enter-placement" class="action-btn primary large-btn" type="button">
+              進入佈陣（切換至左側欄） →
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       彈窗 2（v3 雙人本機盲擺專用）：防偷看換手遮罩
+       ======================================================================= -->
+  <div id="curtain-modal" class="modal-backdrop solid hidden" role="dialog" aria-modal="true">
+    <div class="modal-card modal-sm curtain-card">
+      <div class="curtain-icon">🛡️</div>
+      <h2 id="curtain-title" class="curtain-title">白方已完成盲擺佈陣</h2>
+      <p id="curtain-desc" class="curtain-desc">
+        白方棋子已暫時隱藏。請將操作權交給黑方玩家，確認白方已移開視線後點擊下方按鈕開始搖骰組軍。
+      </p>
+      <button id="btn-curtain-continue" class="action-btn primary large-btn" type="button">
+        我是黑方，開始搖骰組軍 →
+      </button>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       彈窗 3：兵升變四選一（后 / 車 / 象 / 馬）
+       ======================================================================= -->
+  <div id="promo-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="promo-title">
+    <div class="modal-card modal-sm">
+      <div class="modal-header">
+        <h2 id="promo-title" class="modal-title">兵升變：選擇晉升棋種</h2>
+        <button id="promo-cancel" class="modal-close" type="button" title="取消">✕</button>
+      </div>
+      <div id="promo-choices" class="promo-grid"></div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       彈窗 4：盤面快照（FEN 複製貼上 + 瀏覽器存檔槽 + .txt 匯出入 + 內建測試盤面）
+       ======================================================================= -->
+  <div id="snapshot-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="snapshot-title">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="snapshot-title" class="modal-title">盤面快照（FEN 存檔與測試工具）</h2>
+        <button id="snapshot-close" class="modal-close" type="button" title="關閉">✕</button>
+      </div>
+
+      <div class="modal-body">
+        <div class="snap-section">
+          <div class="snap-label-row">
+            <label for="fen-input" class="snap-label">盤面碼（標準 FEN 格式）</label>
+            <span id="fen-feedback" class="snap-feedback"></span>
+          </div>
+          <input id="fen-input" class="text-input mono" type="text" spellcheck="false" />
+          <div class="snap-btn-row">
+            <button id="btn-fen-copy" class="action-btn" type="button">複製目前盤面碼</button>
+            <button id="btn-fen-load" class="action-btn primary" type="button">載入上方盤面碼</button>
+            <button id="btn-fen-download" class="action-btn" type="button">匯出 .txt</button>
+            <button id="btn-fen-upload" class="action-btn" type="button">匯入 .txt</button>
+            <input id="fen-file-input" type="file" accept=".txt,.fen" class="hidden" />
+          </div>
+        </div>
+
+        <div class="snap-section">
+          <div class="snap-label-row">
+            <span class="snap-label">本機快捷存檔槽（儲存在瀏覽器中，重開網頁仍保留）</span>
+          </div>
+          <div class="save-slot-form">
+            <input id="slot-name-input" class="text-input" type="text" placeholder="輸入存檔名稱（選填，預設為時間戳記）" />
+            <button id="btn-slot-save" class="action-btn primary" type="button">＋ 存為快照</button>
+          </div>
+          <div id="slot-list" class="slot-list"></div>
+        </div>
+
+        <div class="snap-section">
+          <div class="snap-label-row">
+            <span class="snap-label">內建規則驗收盤面（點擊直接載入測試）</span>
+          </div>
+          <div id="preset-list" class="preset-grid"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       彈窗 5（M5 介面統合）：M1～M5 規則與 AI 適配速查視窗
+       ======================================================================= -->
+  <div id="rules-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="rules-title">
+    <div class="modal-card modal-lg">
+      <div class="modal-header">
+        <h2 id="rules-title" class="modal-title">變體規則與 AI 難度速查（M1～M5）</h2>
+        <button id="rules-close" class="modal-close" type="button" title="關閉">✕</button>
+      </div>
+      <div class="modal-body rules-body">
+        <div class="rule-card">
+          <div class="rule-card-title">M1｜貪婪骰與公開經濟面板</div>
+          <p>開局自由擲 1d6 加骰，上限 <strong>18 分</strong>；超過 18 分立即爆牌並強制鎖定為 <strong>10 分</strong>。免費附贈國王 ×1，價目：兵 1、馬 3、象 3、車 5、后 9（無數量上限），未花完零頭保留進錢包，雙方點數全程公開。</p>
+        </div>
+        <div class="rule-card">
+          <div class="rule-card-title">M2｜中立地形（2 山丘 ＋ 2 地雷）</div>
+          <p>佈陣前四象限分散生成，雙方可見，佈陣與空降不可壓在地形上。<strong>山丘</strong>永久阻擋車／象／后射線（僅騎士可跳越）；<strong>地雷</strong>不阻擋路徑，一般棋子停留其上同歸於盡（地雷消失），<strong>國王禁止進入地雷格</strong>。</p>
+        </div>
+        <div class="rule-card">
+          <div class="rule-card-title">M3｜盤中補償骰與半場增援</div>
+          <p>己方每陣亡 1 顆棋子獲得 1 次補償骰（1d6，點數 1～6 直接入錢包、<strong>盤中不爆牌</strong>，可存可隨時擲）。移子前不結束回合，可擲補償骰並花點數空降新棋至己方半場空格（白 1–4 列／黑 5–8 列）；雙方剩餘補償骰與潛在爆發軍費全程公開。</p>
+        </div>
+        <div class="rule-card">
+          <div class="rule-card-title">M4｜雙勝利條件（吃王 OR 戰損 20）</div>
+          <p>開戰即為公開棋盤（無暗棋）。依陣亡棋種累計戰損（兵 1、馬 3、象 3、車 5、后 9；升變後以升變棋種計分）。<strong>吃掉敵王（或將死）</strong>或<strong>使對方戰損達 20 分</strong>立即獲勝；悔棋時同步回退戰損、錢包、補償骰與地雷狀態。</p>
+        </div>
+        <div class="rule-card">
+          <div class="rule-card-title">M5｜AI 難度差異（雙勝評估 ＋ 經濟決策）</div>
+          <ul class="rule-ai-list">
+            <li><strong>Lv.1 直覺亂賭</strong>：開局憑直覺亂停或頭鐵爆牌；盤中偶爾忘記擲補償骰、隨性空降；淺層搜尋。</li>
+            <li><strong>Lv.2 穩健期望</strong>：開局採正期望門檻（14 分穩收）；盤中依門檻擲補償骰與安全空降；2 層雙勝搜尋。</li>
+            <li><strong>Lv.3 精算雙勝</strong>：開局依最優期望值並參考先手公開點數微調；盤中兼顧「吃王斬殺」、「推進戰損 20 臨界」與「防己方破 20 保護」，自動權衡蓄力拚后或爆發收頭；3 層＋靜態搜尋（3 秒保護）。</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================================================================
+       腳本載入順序（雙擊 index.html 即可離線遊玩）：
+       1. config.js : 棋子定義、骰子組軍價目表、價值表、位置權重與測試盤面
+       2. audio.js  : Web Audio API 合成音效（含擲骰、買子、佈陣、揭曉音效）
+       3. rules.js  : 標準規則 + 盲擺開局吃王保底判定 + FEN 匯出入
+       4. draft.js  : [v3 新增] 骰子擲點、積分換棋與 AI 自動組軍／佈陣邏輯
+       5. ai.js     : Lv.1 ~ Lv.3 搜尋演算法（迭代加深＋3 秒時間上限保護）
+       6. ui.js     : 畫面渲染、計時碼表、骰子／商店／左下停靠佈陣與互動流程
+       ======================================================================= -->
+  <script src="config.js"></script>
+  <script src="audio.js"></script>
+  <script src="rules.js"></script>
+  <script src="draft.js"></script>
+  <script src="ai.js"></script>
+  <script src="ui.js"></script>
+  <script>
+    // 僅在 HTTPS（例如 GitHub Pages）啟用 PWA 離線快取；本機 file:// 與 Windows 獨立視窗不干擾
+    if ('serviceWorker' in navigator && window.location.protocol === 'https:') {
+      window.addEventListener('load', function () {
+        navigator.serviceWorker.register('./sw.js').catch(function () {});
+      });
+    }
+  </script>
+</body>
+</html>
