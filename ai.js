@@ -1,6 +1,6 @@
 /**
  * ============================================================================
- * ai.js — M5 西洋棋 AI 引擎（吃王斬殺・戰損 20 臨界推進・防破 20 生存・分級經濟決策）
+ * ai.js — M5 西洋棋 AI 引擎（吃王斬殺・戰損破線倒戈・防破線生存・分級經濟決策）
  * ============================================================================
  */
 
@@ -15,6 +15,7 @@ window.ChessApp.AI = (function () {
     WAR_LOSS_LIMIT,
     WAR_LOSS_VALUES,
     TERRAIN_HILL,
+    AI_TIME_LIMITS_MS,
     AI_PROFILES,
     AI_EVAL_WEIGHTS,
   } = window.ChessApp.Config;
@@ -37,13 +38,26 @@ window.ChessApp.AI = (function () {
     return AI_PROFILES[level] || AI_PROFILES[2];
   }
 
+  function getTimeLimitForSize(size) {
+    return (AI_TIME_LIMITS_MS && AI_TIME_LIMITS_MS[size]) || DEFAULT_TIME_LIMIT_MS;
+  }
+
+  function getPstValue(type, color, r, c, size) {
+    if (!PST[type]) return 0;
+    const pstRow = color === 'w' ? r : (size - 1 - r);
+    if (size === 8) return PST[type][pstRow][c];
+    const mr = Math.round((pstRow * 7) / (size - 1));
+    const mc = Math.round((c * 7) / (size - 1));
+    return PST[type][mr][mc];
+  }
+
   function getLossPoints(piece) {
     if (!piece) return 0;
     return WAR_LOSS_VALUES[piece[1]] || 0;
   }
 
   /**
-   * [M5] 計算單方戰損逼近 20 分的非線性臨界壓力值（越高代表該方越瀕臨殲滅）
+   * [M5] 計算單方戰損逼近上限的非線性壓力值（越高代表該方越接近倒戈）
    *   - 一般進度：每點 +22 cp
    *   - 進入后殺警戒區（剩餘 <= 9）：每點額外 +24 cp
    *   - 進入車殺紅區（剩餘 <= 5）：每點額外 +65 cp
@@ -70,14 +84,7 @@ window.ChessApp.AI = (function () {
     attr[opp] += capLoss;
     attr[mover] += selfLoss;
 
-    const oppDead = attr[opp] >= attr.limit;
-    const selfDead = attr[mover] >= attr.limit;
-    let status = null;
-    if (oppDead && selfDead) status = 'draw';
-    else if (oppDead) status = 'win';
-    else if (selfDead) status = 'loss';
-
-    return { opp, capLoss, selfLoss, status };
+    return { opp, capLoss, selfLoss };
   }
 
   function revertAttritionStep(attr, mover, delta) {
@@ -86,10 +93,63 @@ window.ChessApp.AI = (function () {
     attr[mover] -= delta.selfLoss;
   }
 
+  function applyTreasureStep(stats, move, mover) {
+    if (!stats || !move.collectedTreasure) return 0;
+    const delta = mover === 'w'
+      ? AI_EVAL_WEIGHTS.TREASURE_PICKUP_CP
+      : -AI_EVAL_WEIGHTS.TREASURE_PICKUP_CP;
+    stats.treasureCp += delta;
+    return delta;
+  }
+
+  function revertTreasureStep(stats, delta) {
+    if (stats && delta) stats.treasureCp -= delta;
+  }
+
+  /** 這一步是否會讓 color 方戰損「剛好跨過」上限 */
+  function breaches(attr, color, added) {
+    if (!attr || !attr.enabled) return false;
+    const before = attr[color] || 0;
+    return before < attr.limit && before + added >= attr.limit;
+  }
+
+  /**
+   * 搜尋用：套用走法後，若輪到的一方已達上限就模擬倒戈。
+   * 同分時固定取第一顆，避免搜尋結果被隨機雜訊干擾。
+   */
+  function enterNode(board, terrain, attr, move, nextColor) {
+    Rules.applyMoveFast(board, move, terrain);
+    if (attr && attr.enabled && attr[nextColor] >= attr.limit) {
+      return Rules.applyDefection(board, nextColor, () => 0);
+    }
+    return null;
+  }
+
+  function leaveNode(board, terrain, move, defection) {
+    Rules.revertDefection(board, defection);
+    Rules.revertMoveFast(board, move, terrain);
+  }
+
+  /** 已破線方的劣勢分：固定分 + 即將倒戈的兩顆最低分棋子 */
+  function defectionPenalty(board, color) {
+    const size = Rules.getBoardSize(board);
+    const vals = [];
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const p = board[r][c];
+        if (p && p[0] === color && p[1] !== 'K') vals.push(PIECE_VALUES[p[1]] || 0);
+      }
+    }
+    if (vals.length === 0) return 0;
+    vals.sort((a, b) => a - b);
+    return AI_EVAL_WEIGHTS.DEFECTION_ACTIVE_CP + vals[0] + (vals[1] || 0) * 0.5;
+  }
+
   /**
    * [M5 吃王斬殺壓制評估] 計算雙方國王安全與獵王壓迫（壓縮敵王逃生格 + 將軍壓制）
    */
   function evaluateKingHunt(board, terrain, wKing, bKing) {
+    const size = Rules.getBoardSize(board);
     let bonus = 0;
 
     const evalKingVulnerability = (kingPos, victimColor) => {
@@ -106,11 +166,25 @@ window.ChessApp.AI = (function () {
       for (let i = 0; i < KING_DIRS.length; i++) {
         const nr = kingPos.r + KING_DIRS[i][0];
         const nc = kingPos.c + KING_DIRS[i][1];
-        if (!Rules.inBounds(nr, nc)) continue;
+        if (!Rules.inBounds(nr, nc, size)) continue;
         totalAdjacent++;
         if (Rules.isHill(terrain, nr, nc) || Rules.isMine(terrain, nr, nc)) continue;
         const occ = board[nr][nc];
         if (occ && occ[0] === victimColor) continue;
+
+        if (Rules.isPortal(terrain, nr, nc)) {
+          const exit = Rules.findOtherPortal(terrain, nr, nc);
+          if (exit) {
+            const exitOcc = board[exit.r][exit.c];
+            if (exitOcc && exitOcc[0] === victimColor) continue;
+            if (occ && exitOcc) continue;
+            if (!Rules.isSquareAttacked(board, exit.r, exit.c, attackerColor, terrain)) {
+              safeEscapes++;
+            }
+            continue;
+          }
+        }
+
         if (!Rules.isSquareAttacked(board, nr, nc, attackerColor, terrain)) {
           safeEscapes++;
         }
@@ -142,16 +216,18 @@ window.ChessApp.AI = (function () {
     const bRem = Math.max(0, limit - (attrition.b || 0));
     if (wRem > 9 && bRem > 9) return 0;
 
+    const size = Rules.getBoardSize(board);
     let score = 0;
-    for (let r = 0; r < BOARD_SIZE; r++) {
-      for (let c = 0; c < BOARD_SIZE; c++) {
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
         const p = board[r][c];
         if (!p || p[1] === 'K') continue;
         const pColor = p[0];
         const lossVal = WAR_LOSS_VALUES[p[1]] || 0;
         const sideRem = pColor === 'w' ? wRem : bRem;
 
-        if (sideRem <= 9 && lossVal >= sideRem) {
+        if (sideRem > 0 && sideRem <= 9 && lossVal >= sideRem) {
+          if (Rules.isBunker(terrain, r, c)) continue;
           const opp = Rules.oppositeColor(pColor);
           const underAttack = Rules.isSquareAttacked(board, r, c, opp, terrain);
           if (underAttack) {
@@ -177,12 +253,13 @@ window.ChessApp.AI = (function () {
    *   5. 公開經濟勢差（選配，僅供參考不壓過戰術）
    */
   function evaluateBoard(board, usePST, attrition = null, terrain = null, economy = null) {
+    const size = Rules.getBoardSize(board);
     let score = 0;
     let wKing = null;
     let bKing = null;
 
-    for (let r = 0; r < BOARD_SIZE; r++) {
-      for (let c = 0; c < BOARD_SIZE; c++) {
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
         const piece = board[r][c];
         if (!piece) continue;
 
@@ -194,9 +271,11 @@ window.ChessApp.AI = (function () {
         }
 
         let val = PIECE_VALUES[type] || 0;
-        if (usePST && PST[type]) {
-          const pstRow = color === 'w' ? r : (BOARD_SIZE - 1 - r);
-          val += PST[type][pstRow][c];
+        if (usePST) {
+          val += getPstValue(type, color, r, c, size);
+        }
+        if (type !== 'K' && Rules.isBunker(terrain, r, c)) {
+          val += AI_EVAL_WEIGHTS.BUNKER_OCCUPY_CP + Math.round((PIECE_VALUES[type] || 0) * 0.05);
         }
 
         score += color === 'w' ? val : -val;
@@ -214,6 +293,8 @@ window.ChessApp.AI = (function () {
       const wPress = calcAttritionPressure(attrition.w || 0, limit);
       const bPress = calcAttritionPressure(attrition.b || 0, limit);
       score += (bPress - wPress);
+      if ((attrition.w || 0) >= limit) score -= defectionPenalty(board, 'w');
+      if ((attrition.b || 0) >= limit) score += defectionPenalty(board, 'b');
 
       if (usePST) {
         score += evaluateCriticalAttritionThreats(board, terrain, attrition);
@@ -247,11 +328,9 @@ window.ChessApp.AI = (function () {
       if (attrition && attrition.enabled && mover) {
         const opp = Rules.oppositeColor(mover);
         const capLoss = getLossPoints(move.captured);
-        const selfLoss = move.triggeredMine ? getLossPoints(move.piece) : 0;
         const oppAfter = (attrition[opp] || 0) + capLoss;
-        const selfAfter = (attrition[mover] || 0) + selfLoss;
-        if (oppAfter >= attrition.limit && selfAfter < attrition.limit) {
-          s += 500000; // 一步殲滅勝，排在吃王之後第一位
+        if (breaches(attrition, opp, capLoss)) {
+          s += 20000; // 打破對方上限，啟動倒戈
         } else if (oppAfter >= attrition.limit - 4) {
           s += 4500 + capLoss * 300;
         }
@@ -262,12 +341,23 @@ window.ChessApp.AI = (function () {
       s += 8000 + (PIECE_VALUES[move.promotedTo[1]] || 0);
     }
 
+    if (move.bunkerBreak) {
+      s += AI_EVAL_WEIGHTS.BUNKER_BREAK_ORDER_BONUS;
+    }
+
+    if (move.collectedTreasure) {
+      s += 3500;
+    }
+
+    if (move.teleportTo && !move.captured) {
+      s += 350;
+    }
+
     if (move.triggeredMine) {
       s -= 6000 + (PIECE_VALUES[move.piece[1]] || 0) * 4;
       if (attrition && attrition.enabled && mover) {
-        const selfLoss = getLossPoints(move.piece);
-        if ((attrition[mover] || 0) + selfLoss >= attrition.limit) {
-          s -= 500000; // 嚴格把踩雷自爆破 20 排到最後
+        if (breaches(attrition, mover, getLossPoints(move.piece))) {
+          s -= 20000; // 踩雷讓自己破線，排到最後
         }
       }
     }
@@ -291,7 +381,7 @@ window.ChessApp.AI = (function () {
     stats.nodes++;
     if (checkTimeout(stats)) return 0;
 
-    const standPat = evaluateBoard(board, true, attrition, terrain);
+    const standPat = evaluateBoard(board, true, attrition, terrain) + (stats.treasureCp || 0);
     const isMax = color === 'w';
 
     if (qDepth <= 0) return standPat;
@@ -314,7 +404,12 @@ window.ChessApp.AI = (function () {
 
     const tacticalMoves = [];
     for (let i = 0; i < allMoves.length; i++) {
-      if (allMoves[i].captured || allMoves[i].promotedTo) {
+      if (
+        allMoves[i].captured ||
+        allMoves[i].promotedTo ||
+        allMoves[i].collectedTreasure ||
+        allMoves[i].bunkerBreak
+      ) {
         tacticalMoves.push(allMoves[i]);
       }
     }
@@ -330,15 +425,12 @@ window.ChessApp.AI = (function () {
         if (m.captured && m.captured[1] === 'K') return MATE_SCORE - ply;
 
         const delta = applyAttritionStep(attrition, m, color);
-        let val;
-        if (delta && delta.status) {
-          val = delta.status === 'win' ? (MATE_SCORE - ply - 2) : (delta.status === 'loss' ? -(MATE_SCORE - ply - 2) : 0);
-        } else {
-          const nextEp = Rules.getNextEnPassantTarget(m);
-          Rules.applyMoveFast(board, m, terrain);
-          val = quiescence(board, terrain, attrition, alpha, beta, nextColor, nextEp, qDepth - 1, ply + 1, stats);
-          Rules.revertMoveFast(board, m, terrain);
-        }
+        const tDelta = applyTreasureStep(stats, m, color);
+        const nextEp = Rules.getNextEnPassantTarget(m);
+        const turned = enterNode(board, terrain, attrition, m, nextColor);
+        const val = quiescence(board, terrain, attrition, alpha, beta, nextColor, nextEp, qDepth - 1, ply + 1, stats);
+        leaveNode(board, terrain, m, turned);
+        revertTreasureStep(stats, tDelta);
         revertAttritionStep(attrition, color, delta);
 
         if (stats.timedOut) return best;
@@ -354,15 +446,12 @@ window.ChessApp.AI = (function () {
         if (m.captured && m.captured[1] === 'K') return -(MATE_SCORE - ply);
 
         const delta = applyAttritionStep(attrition, m, color);
-        let val;
-        if (delta && delta.status) {
-          val = delta.status === 'win' ? -(MATE_SCORE - ply - 2) : (delta.status === 'loss' ? (MATE_SCORE - ply - 2) : 0);
-        } else {
-          const nextEp = Rules.getNextEnPassantTarget(m);
-          Rules.applyMoveFast(board, m, terrain);
-          val = quiescence(board, terrain, attrition, alpha, beta, nextColor, nextEp, qDepth - 1, ply + 1, stats);
-          Rules.revertMoveFast(board, m, terrain);
-        }
+        const tDelta = applyTreasureStep(stats, m, color);
+        const nextEp = Rules.getNextEnPassantTarget(m);
+        const turned = enterNode(board, terrain, attrition, m, nextColor);
+        const val = quiescence(board, terrain, attrition, alpha, beta, nextColor, nextEp, qDepth - 1, ply + 1, stats);
+        leaveNode(board, terrain, m, turned);
+        revertTreasureStep(stats, tDelta);
         revertAttritionStep(attrition, color, delta);
 
         if (stats.timedOut) return best;
@@ -382,7 +471,7 @@ window.ChessApp.AI = (function () {
       if (options.useQuiescence) {
         return quiescence(board, terrain, attrition, alpha, beta, color, epTarget, 2, ply, stats);
       }
-      return evaluateBoard(board, options.usePST, attrition, terrain);
+      return evaluateBoard(board, options.usePST, attrition, terrain) + (stats.treasureCp || 0);
     }
 
     const moves = Rules.getAllLegalMoves(board, color, epTarget, terrain);
@@ -406,15 +495,12 @@ window.ChessApp.AI = (function () {
         if (m.captured && m.captured[1] === 'K') return MATE_SCORE - ply;
 
         const delta = applyAttritionStep(attrition, m, color);
-        let val;
-        if (delta && delta.status) {
-          val = delta.status === 'win' ? (MATE_SCORE - ply - 2) : (delta.status === 'loss' ? -(MATE_SCORE - ply - 2) : 0);
-        } else {
-          const nextEp = Rules.getNextEnPassantTarget(m);
-          Rules.applyMoveFast(board, m, terrain);
-          val = alphaBeta(board, terrain, attrition, depth - 1, alpha, beta, nextColor, nextEp, ply + 1, options, stats);
-          Rules.revertMoveFast(board, m, terrain);
-        }
+        const tDelta = applyTreasureStep(stats, m, color);
+        const nextEp = Rules.getNextEnPassantTarget(m);
+        const turned = enterNode(board, terrain, attrition, m, nextColor);
+        const val = alphaBeta(board, terrain, attrition, depth - 1, alpha, beta, nextColor, nextEp, ply + 1, options, stats);
+        leaveNode(board, terrain, m, turned);
+        revertTreasureStep(stats, tDelta);
         revertAttritionStep(attrition, color, delta);
 
         if (stats.timedOut) return best;
@@ -430,15 +516,12 @@ window.ChessApp.AI = (function () {
         if (m.captured && m.captured[1] === 'K') return -(MATE_SCORE - ply);
 
         const delta = applyAttritionStep(attrition, m, color);
-        let val;
-        if (delta && delta.status) {
-          val = delta.status === 'win' ? -(MATE_SCORE - ply - 2) : (delta.status === 'loss' ? (MATE_SCORE - ply - 2) : 0);
-        } else {
-          const nextEp = Rules.getNextEnPassantTarget(m);
-          Rules.applyMoveFast(board, m, terrain);
-          val = alphaBeta(board, terrain, attrition, depth - 1, alpha, beta, nextColor, nextEp, ply + 1, options, stats);
-          Rules.revertMoveFast(board, m, terrain);
-        }
+        const tDelta = applyTreasureStep(stats, m, color);
+        const nextEp = Rules.getNextEnPassantTarget(m);
+        const turned = enterNode(board, terrain, attrition, m, nextColor);
+        const val = alphaBeta(board, terrain, attrition, depth - 1, alpha, beta, nextColor, nextEp, ply + 1, options, stats);
+        leaveNode(board, terrain, m, turned);
+        revertTreasureStep(stats, tDelta);
         revertAttritionStep(attrition, color, delta);
 
         if (stats.timedOut) return best;
@@ -469,32 +552,17 @@ window.ChessApp.AI = (function () {
       }
     }
 
-    // 2. [M4/M5] 一步戰損達 20 殲滅勝
-    if (attrition && attrition.enabled) {
-      for (let i = 0; i < moves.length; i++) {
-        const delta = applyAttritionStep(attrition, moves[i], color);
-        const isWin = delta && delta.status === 'win';
-        revertAttritionStep(attrition, color, delta);
-        if (isWin) {
-          return {
-            move: moves[i],
-            score: color === 'w' ? (MATE_SCORE - 2) : -(MATE_SCORE - 2),
-            reachedDepth: 1,
-            intentTag: '戰損殲滅',
-          };
-        }
-      }
-    }
-
     // 3. 一步將死
     const nextColor = Rules.oppositeColor(color);
     for (let i = 0; i < moves.length; i++) {
       const m = moves[i];
       const nextEp = Rules.getNextEnPassantTarget(m);
-      Rules.applyMoveFast(board, m, terrain);
+      const delta = applyAttritionStep(attrition, m, color);
+      const turned = enterNode(board, terrain, attrition, m, nextColor);
       const oppMoves = Rules.getAllLegalMoves(board, nextColor, nextEp, terrain);
       const isMate = oppMoves.length === 0 && Rules.isInCheck(board, nextColor, terrain);
-      Rules.revertMoveFast(board, m, terrain);
+      leaveNode(board, terrain, m, turned);
+      revertAttritionStep(attrition, color, delta);
       if (isMate) {
         return {
           move: m,
@@ -505,28 +573,34 @@ window.ChessApp.AI = (function () {
       }
     }
 
-    // 4. 避開會直接導致自身破 20 或無意義踩雷的步法；75% 機率優先吃子／升變
-    const nonSelfBust = moves.filter((m) => {
-      if (!attrition || !attrition.enabled) return !m.triggeredMine;
-      const delta = applyAttritionStep(attrition, m, color);
-      const isSelfLoss = delta && delta.status === 'loss';
-      revertAttritionStep(attrition, color, delta);
-      return !isSelfLoss && !m.triggeredMine;
-    });
+    // 4. 避開踩雷；75% 機率優先吃子／升變／破盾，其次 75% 機率主動撿寶或進駐碉堡
+    const nonSelfBust = moves.filter((m) => !m.triggeredMine);
     const pool = nonSelfBust.length > 0 ? nonSelfBust : moves;
-    const captures = pool.filter((m) => m.captured || m.promotedTo);
+    const captures = pool.filter((m) => m.captured || m.promotedTo || m.bunkerBreak);
+    const objectives = pool.filter(
+      (m) => m.collectedTreasure || (m.piece[1] !== 'K' && Rules.isBunker(terrain, m.to.r, m.to.c))
+    );
     let chosen;
+    let intentTag = '直覺落子';
     if (captures.length > 0 && Math.random() < 0.75) {
       chosen = captures[Math.floor(Math.random() * captures.length)];
+      if (chosen.bunkerBreak) intentTag = '擊碎碉堡';
+      else if (chosen.collectedTreasure) intentTag = '奪取寶藏';
+    } else if (objectives.length > 0 && Math.random() < 0.75) {
+      chosen = objectives[Math.floor(Math.random() * objectives.length)];
+      intentTag = chosen.collectedTreasure ? '奪取寶藏' : '進駐碉堡';
     } else {
       chosen = pool[Math.floor(Math.random() * pool.length)];
     }
 
+    const tBonus = chosen.collectedTreasure
+      ? (color === 'w' ? AI_EVAL_WEIGHTS.TREASURE_PICKUP_CP : -AI_EVAL_WEIGHTS.TREASURE_PICKUP_CP)
+      : 0;
     Rules.applyMoveFast(board, chosen, terrain);
-    const score = evaluateBoard(board, false, attrition, terrain);
+    const score = evaluateBoard(board, false, attrition, terrain) + tBonus;
     Rules.revertMoveFast(board, chosen, terrain);
 
-    return { move: chosen, score, reachedDepth: 1, intentTag: '直覺落子' };
+    return { move: chosen, score, reachedDepth: 1, intentTag };
   }
 
   function searchRootAtDepth(board, terrain, attrition, moves, color, depth, options, noiseRange, stats) {
@@ -547,23 +621,19 @@ window.ChessApp.AI = (function () {
         val = isMax ? MATE_SCORE : -MATE_SCORE;
       } else {
         const delta = applyAttritionStep(attrition, m, color);
-        if (delta && delta.status) {
-          if (delta.status === 'win') val = isMax ? (MATE_SCORE - 2) : -(MATE_SCORE - 2);
-          else if (delta.status === 'loss') val = isMax ? -(MATE_SCORE - 2) : (MATE_SCORE - 2);
-          else val = 0;
-        } else {
-          const nextEp = Rules.getNextEnPassantTarget(m);
-          Rules.applyMoveFast(board, m, terrain);
-          val = alphaBeta(board, terrain, attrition, depth - 1, alpha, beta, nextColor, nextEp, 1, options, stats);
-          Rules.revertMoveFast(board, m, terrain);
-        }
+        const tDelta = applyTreasureStep(stats, m, color);
+        const nextEp = Rules.getNextEnPassantTarget(m);
+        const turned = enterNode(board, terrain, attrition, m, nextColor);
+        val = alphaBeta(board, terrain, attrition, depth - 1, alpha, beta, nextColor, nextEp, 1, options, stats);
+        leaveNode(board, terrain, m, turned);
+        revertTreasureStep(stats, tDelta);
         revertAttritionStep(attrition, color, delta);
       }
 
       if (stats.timedOut) return null;
 
       const isMateVal = Math.abs(val) >= MATE_SCORE - 1000;
-      const noise = isMateVal ? 0 : (Math.random() * 2 - 1) * noiseRange;
+      const noise = (isMateVal || options.tightAlphaBeta) ? 0 : (Math.random() * 2 - 1) * noiseRange;
       const noisyVal = val + noise;
 
       if (isMax) {
@@ -592,12 +662,16 @@ window.ChessApp.AI = (function () {
     if (attrition && attrition.enabled) {
       const opp = Rules.oppositeColor(color);
       const capLoss = move.captured ? getLossPoints(move.captured) : 0;
-      if ((attrition[opp] || 0) + capLoss >= attrition.limit) return '戰損殲滅';
+      if (breaches(attrition, opp, capLoss)) return '戰損破線';
       if ((attrition[opp] || 0) >= attrition.limit - 6 && move.captured) return '推進戰損';
-      if ((attrition[color] || 0) >= attrition.limit - 5) return '避險守線';
+      const myRem = attrition.limit - (attrition[color] || 0);
+      if (myRem > 0 && myRem <= 5) return '避險守線';
     }
     const isMyWin = color === 'w' ? score >= MATE_SCORE - 1000 : score <= -(MATE_SCORE - 1000);
     if (isMyWin) return '必勝斬殺';
+    if (move.bunkerBreak) return '擊碎碉堡';
+    if (move.collectedTreasure) return '奪取寶藏';
+    if (move.teleportTo) return '傳送突襲';
     return '';
   }
 
@@ -621,30 +695,16 @@ window.ChessApp.AI = (function () {
       }
     }
 
-    // 勝利條件 2（M4/M5）：一步能讓對方戰損 >= 20 且自身未達 20，立刻收頭
-    if (attrition && attrition.enabled) {
-      for (let i = 0; i < moves.length; i++) {
-        const delta = applyAttritionStep(attrition, moves[i], color);
-        const isWin = delta && delta.status === 'win';
-        revertAttritionStep(attrition, color, delta);
-        if (isWin) {
-          stats.nodes = 1;
-          return {
-            move: moves[i],
-            score: color === 'w' ? (MATE_SCORE - 2) : -(MATE_SCORE - 2),
-            reachedDepth: 1,
-            intentTag: '戰損殲滅',
-          };
-        }
-      }
-    }
-
     if (moves.length === 1) {
-      Rules.applyMoveFast(board, moves[0], terrain);
-      const score = evaluateBoard(board, profile.usePST, attrition, terrain);
-      Rules.revertMoveFast(board, moves[0], terrain);
+      const m0 = moves[0];
+      const tBonus = m0.collectedTreasure
+        ? (color === 'w' ? AI_EVAL_WEIGHTS.TREASURE_PICKUP_CP : -AI_EVAL_WEIGHTS.TREASURE_PICKUP_CP)
+        : 0;
+      Rules.applyMoveFast(board, m0, terrain);
+      const score = evaluateBoard(board, profile.usePST, attrition, terrain) + tBonus;
+      Rules.revertMoveFast(board, m0, terrain);
       stats.nodes = 1;
-      return { move: moves[0], score, reachedDepth: 1, intentTag: classifyMoveIntent(moves[0], score, color, attrition) };
+      return { move: m0, score, reachedDepth: 1, intentTag: classifyMoveIntent(m0, score, color, attrition) };
     }
 
     const options = {
@@ -696,13 +756,17 @@ window.ChessApp.AI = (function () {
     color,
     epTarget,
     level,
-    timeLimitMs = DEFAULT_TIME_LIMIT_MS,
+    timeLimitMs = null,
     terrain = null,
     allowKingCapture = false,
     attritionInfo = null
   ) {
+    const size = Rules.getBoardSize(board);
+    const resolvedTimeLimitMs = (typeof timeLimitMs === 'number' && timeLimitMs > 0)
+      ? timeLimitMs
+      : getTimeLimitForSize(size);
     const boardCopy = Rules.cloneBoard(board);
-    const terrainCopy = Rules.cloneTerrain(terrain);
+    const terrainCopy = Rules.cloneTerrain(terrain, size);
     const attritionCopy = (attritionInfo && attritionInfo.enabled)
       ? {
           enabled: true,
@@ -715,8 +779,9 @@ window.ChessApp.AI = (function () {
     const stats = {
       nodes: 0,
       startTime: performance.now(),
-      timeLimitMs,
+      timeLimitMs: resolvedTimeLimitMs,
       timedOut: false,
+      treasureCp: 0,
     };
 
     let result;
@@ -744,11 +809,12 @@ window.ChessApp.AI = (function () {
    */
   function countAdjacentHills(terrain, r, c, dirs) {
     if (!terrain) return 0;
+    const size = Rules.getBoardSize(terrain);
     let blocked = 0;
     for (let i = 0; i < dirs.length; i++) {
       const nr = r + dirs[i][0];
       const nc = c + dirs[i][1];
-      if (Rules.inBounds(nr, nc) && terrain[nr][nc] === TERRAIN_HILL) blocked++;
+      if (Rules.inBounds(nr, nc, size) && terrain[nr][nc] === TERRAIN_HILL) blocked++;
     }
     return blocked;
   }
@@ -761,16 +827,12 @@ window.ChessApp.AI = (function () {
    *   4. 避開山丘封鎖車／象射線的死位
    */
   function scoreAirdropSquare(board, terrain, color, pieceType, r, c, ctx = null) {
+    const size = Rules.getBoardSize(board);
     const opp = Rules.oppositeColor(color);
     const myLossRem = ctx && typeof ctx.myLossRem === 'number' ? ctx.myLossRem : 99;
     const oppLossRem = ctx && typeof ctx.oppLossRem === 'number' ? ctx.oppLossRem : 99;
     const strictGuard = Boolean(ctx && ctx.strictSurvivalGuard);
-    let score = 0;
-
-    if (PST[pieceType]) {
-      const pstRow = color === 'w' ? r : (BOARD_SIZE - 1 - r);
-      score += PST[pieceType][pstRow][c];
-    }
+    let score = getPstValue(pieceType, color, r, c, size);
 
     // 避免將滑行大子空降在被山丘卡死方向的格子
     if (pieceType === 'R') score -= countAdjacentHills(terrain, r, c, ORTHO_DIRS) * 28;
@@ -805,7 +867,7 @@ window.ChessApp.AI = (function () {
       if (Rules.isInCheck(board, opp, terrain)) {
         score += 55;
       }
-      if (oppLossRem <= 9) {
+      if (oppLossRem > 0 && oppLossRem <= 9) {
         const pseudo = Rules.getLegalMovesForSquare(board, r, c, null, terrain, false);
         let bestThreat = 0;
         for (let i = 0; i < pseudo.length; i++) {
@@ -968,7 +1030,7 @@ window.ChessApp.AI = (function () {
       if (empties.length === 0) break;
 
       const myAdvantage = getMyAdvantage();
-      const pushKill = oppLossRem <= 6;
+      const pushKill = oppLossRem > 0 && oppLossRem <= 6;
       const selfDanger = myLossRem <= 5;
       const urgent = state.inCheck || myAdvantage <= -220 || pushKill || selfDanger;
 
@@ -1025,6 +1087,22 @@ window.ChessApp.AI = (function () {
 
       if (!chosenType) break;
 
+      // 己方已破線時，新棋若是場上最低分，下回合就會倒戈送給對手
+      if (level >= 2 && state.attritionEnabled && myLossRem === 0 && !state.inCheck) {
+        const boardSize = state.boardSize || Rules.getBoardSize(state.board);
+        let cheapest = Infinity;
+        for (let r = 0; r < boardSize; r++) {
+          for (let c = 0; c < boardSize; c++) {
+            const p = state.board[r][c];
+            if (p && p[0] === color && p[1] !== 'K') cheapest = Math.min(cheapest, getLossPoints(p));
+          }
+        }
+        if (WAR_LOSS_VALUES[chosenType] <= cheapest) {
+          summary.decisionTag = summary.decisionTag || '防倒戈緩降';
+          break;
+        }
+      }
+
       let targetSq = null;
       if (level <= 1) {
         targetSq = empties[Math.floor(Math.random() * empties.length)];
@@ -1072,6 +1150,7 @@ window.ChessApp.AI = (function () {
     calcAttritionPressure,
     computeBestMove,
     performAiPreMoveEconomy,
+    getTimeLimitForSize,
     MATE_SCORE,
     DEFAULT_TIME_LIMIT_MS,
   };

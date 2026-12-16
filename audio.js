@@ -497,6 +497,104 @@ window.ChessApp.Audio = (function () {
     triggerWoodTap(0.058, 1.08);
   }
 
+  // 13. 拾取寶藏：溫潤木琴雙音上行提示音（G4 → C5，附微幅木槌瞬態）
+  function playTreasure() {
+    const notes = [
+      { delay: 0.028, freq: jitter(392.0, 0.008),  duration: 0.22, cutoff: 1180, gain: 0.115 }, // G4
+      { delay: 0.112, freq: jitter(523.25, 0.008), duration: 0.30, cutoff: 1320, gain: 0.125 }, // C5
+    ];
+    for (let i = 0; i < notes.length; i++) {
+      const n = notes[i];
+      playNoiseTransient({
+        delay: n.delay,
+        duration: 0.011,
+        filterType: 'bandpass',
+        freq: jitter(1950, 0.08),
+        q: 2.6,
+        gain: 0.09,
+      });
+      playWarmResonantTone({
+        freq: n.freq,
+        delay: n.delay,
+        duration: n.duration,
+        cutoff: n.cutoff,
+        gain: n.gain,
+        attack: 0.006,
+      });
+    }
+  }
+
+  // 14. 擊碎碉堡：厚實盾擊撞擊 ＋ 石磚碎裂悶響
+  function playBunkerBreak() {
+    // 1. 重盾撞擊低頻悶響
+    playWoodResonance({
+      delay: 0,
+      freq: jitter(138, 0.06),
+      endFreq: jitter(46, 0.06),
+      duration: 0.17,
+      type: 'triangle',
+      cutoff: 340,
+      gain: 0.36,
+    });
+    // 2. 第一波盾面硬裂瞬態
+    playNoiseTransient({
+      delay: 0.004,
+      duration: 0.055,
+      filterType: 'bandpass',
+      freq: jitter(1520, 0.08),
+      endFreq: jitter(560, 0.08),
+      q: 1.4,
+      gain: 0.30,
+      attack: 0.002,
+    });
+    // 3. 34ms 後石塊崩落碎裂餘韻
+    playNoiseTransient({
+      delay: 0.034,
+      duration: 0.12,
+      filterType: 'bandpass',
+      freq: jitter(2150, 0.08),
+      endFreq: jitter(780, 0.08),
+      q: 1.25,
+      gain: 0.21,
+      attack: 0.003,
+    });
+    playNoiseTransient({
+      delay: 0.018,
+      duration: 0.16,
+      filterType: 'lowpass',
+      freq: 520,
+      endFreq: 135,
+      q: 1.0,
+      gain: 0.28,
+      attack: 0.003,
+    });
+  }
+
+  // 15. 傳送門躍遷：短促低通雙頻滑音 ＋ 落地木盤聲
+  function playTeleport(isCapture = false) {
+    playNoiseTransient({
+      delay: 0,
+      duration: 0.08,
+      filterType: 'bandpass',
+      freq: jitter(620, 0.08),
+      endFreq: jitter(1480, 0.08),
+      q: 2.0,
+      gain: 0.14,
+      attack: 0.006,
+    });
+    playWarmResonantTone({
+      freq: jitter(260, 0.02),
+      endFreq: jitter(520, 0.02),
+      delay: 0,
+      duration: 0.11,
+      cutoff: 1100,
+      gain: 0.1,
+      attack: 0.008,
+    });
+    if (isCapture) triggerWoodCapture(0.065);
+    else triggerWoodTap(0.065, 1.02);
+  }
+
   function isMuted() { return muted; }
   function setMuted(val) { muted = Boolean(val); }
   function toggleMute() { muted = !muted; return muted; }
@@ -514,6 +612,9 @@ window.ChessApp.Audio = (function () {
     playBust,
     playMineExplode,
     playAirdrop,
+    playTreasure,
+    playBunkerBreak,
+    playTeleport,
     isMuted,
     setMuted,
     toggleMute,

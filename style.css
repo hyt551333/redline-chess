@@ -30,6 +30,7 @@
   --hint-ring: rgba(240, 101, 101, 0.88);
 
   --board-size: 540px;
+  --board-dim: 8;
   --left-dock-width: 276px;
   --sidebar-width: 356px;
 }
@@ -119,8 +120,8 @@ body.is-resizing-h {
   font-weight: 700;
   padding: 2px 6px;
   border-radius: 4px;
-  background-color: rgba(229, 83, 83, 0.22);
-  color: #ff9c9c;
+  background-color: rgba(92, 141, 246, 0.2);
+  color: var(--accent-hover);
   letter-spacing: 0.06em;
 }
 
@@ -354,8 +355,8 @@ body.is-resizing-h {
   width: 100%;
   height: 100%;
   display: grid;
-  grid-template-columns: repeat(8, 1fr);
-  grid-template-rows: repeat(8, 1fr);
+  grid-template-columns: repeat(var(--board-dim), 1fr);
+  grid-template-rows: repeat(var(--board-dim), 1fr);
   border-radius: 5px;
   overflow: hidden;
   user-select: none;
@@ -448,7 +449,7 @@ body.is-resizing-h {
 .piece {
   position: relative;
   z-index: 2;
-  font-size: calc(var(--board-size) / 8 * 0.72);
+  font-size: calc(var(--board-size) / var(--board-dim) * 0.72);
   line-height: 1;
   font-family: "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2",
     "DejaVu Sans", sans-serif;
@@ -497,7 +498,7 @@ body.is-resizing-h {
 .coord-file {
   position: absolute;
   z-index: 2;
-  font-size: max(9px, calc(var(--board-size) / 8 * 0.19));
+  font-size: max(8px, calc(var(--board-size) / var(--board-dim) * 0.19));
   font-weight: 700;
   pointer-events: none;
   opacity: 0.85;
@@ -996,6 +997,96 @@ body.is-resizing-h {
 .modal-sm { max-width: 380px; }
 .modal-lg { max-width: 580px; }
 .modal-draft { max-width: 620px; }
+.modal-draft.with-setup { max-width: 960px; }
+
+.draft-modal-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+.modal-draft.with-setup .draft-modal-layout {
+  grid-template-columns: minmax(0, 1.35fr) minmax(260px, 0.95fr);
+  align-items: start;
+}
+
+.draft-main-col {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-width: 0;
+}
+
+.draft-setup-mobile-toggle {
+  display: none;
+}
+
+.draft-setup-pane {
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.draft-setup-title {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.draft-setup-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.draft-setup-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.draft-setup-terrain-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.draft-setup-terrain-list .terrain-toggle-item {
+  padding: 5px 8px;
+  gap: 7px;
+  border-radius: 6px;
+  align-items: center;
+}
+
+.draft-setup-terrain-list .terrain-toggle-item input[type="checkbox"] {
+  margin-top: 0;
+  width: 14px;
+  height: 14px;
+}
+
+.draft-setup-terrain-list .terrain-toggle-name {
+  font-size: 11.5px;
+}
+
+.draft-setup-terrain-list .terrain-toggle-count {
+  font-size: 10.5px;
+}
+
+.draft-setup-terrain-list .terrain-toggle-desc {
+  display: none;
+}
 
 .modal-header {
   display: flex;
@@ -1561,8 +1652,11 @@ body.is-resizing-h {
 }
 
 .terrain-icon {
-  position: relative;
-  z-index: 2;
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 1;
   width: 72%;
   height: 72%;
   display: flex;
@@ -1582,7 +1676,7 @@ body.is-resizing-h {
   bottom: 4%;
   left: 6%;
   z-index: 2;
-  font-size: max(8px, calc(var(--board-size) / 8 * 0.16));
+  font-size: max(7px, calc(var(--board-size) / var(--board-dim) * 0.16));
   font-weight: 700;
   pointer-events: none;
   opacity: 0.9;
@@ -1605,6 +1699,126 @@ body.is-resizing-h {
   border: max(3px, calc(var(--board-size) * 0.008)) dashed rgba(245, 166, 35, 0.95);
   box-shadow: 0 0 8px rgba(229, 83, 83, 0.55);
   pointer-events: none;
+}
+
+.square.terrain-treasure {
+  box-shadow: inset 0 0 0 1.5px rgba(242, 198, 76, 0.6);
+  background-image: radial-gradient(
+    circle at center,
+    rgba(246, 206, 86, 0.24) 0%,
+    rgba(246, 206, 86, 0.06) 68%,
+    transparent 100%
+  );
+}
+
+.square.terrain-treasure .terrain-tag {
+  color: #ffe38e;
+}
+
+/* 可合法停留拾取寶藏的金色提示圈 */
+.hint-treasure {
+  position: absolute;
+  z-index: 3;
+  inset: 7%;
+  border-radius: 50%;
+  border: max(3px, calc(var(--board-size) * 0.008)) solid rgba(246, 208, 78, 0.96);
+  box-shadow: 0 0 9px rgba(246, 208, 78, 0.68);
+  pointer-events: none;
+}
+
+.square.terrain-bunker {
+  box-shadow: inset 0 0 0 1.5px rgba(114, 182, 245, 0.62);
+  background-image: linear-gradient(
+    145deg,
+    rgba(36, 56, 82, 0.42) 0%,
+    rgba(24, 38, 58, 0.3) 60%,
+    rgba(56, 88, 128, 0.36) 100%
+  );
+}
+
+.square.terrain-bunker .terrain-tag {
+  color: #b8dcff;
+}
+
+/* 有棋子進駐碉堡時淡化背景堡壘圖示，保持棋子高對比可讀性 */
+.square.terrain-bunker.bunker-occupied .terrain-icon {
+  opacity: 0.38;
+}
+
+/* 非王棋子站在完好碉堡內時的護盾光暈視覺提示 */
+.square.terrain-bunker.bunker-shielded {
+  box-shadow:
+    inset 0 0 0 max(3px, calc(var(--board-size) * 0.0068)) rgba(102, 198, 255, 0.94),
+    inset 0 0 14px rgba(84, 178, 255, 0.52);
+  animation: bunkerShieldPulse 1.8s ease-in-out infinite alternate;
+}
+
+@keyframes bunkerShieldPulse {
+  0% {
+    box-shadow:
+      inset 0 0 0 max(3px, calc(var(--board-size) * 0.0065)) rgba(102, 198, 255, 0.8),
+      inset 0 0 10px rgba(84, 178, 255, 0.38);
+  }
+  100% {
+    box-shadow:
+      inset 0 0 0 max(3px, calc(var(--board-size) * 0.0072)) rgba(148, 224, 255, 1),
+      inset 0 0 16px rgba(102, 198, 255, 0.65);
+  }
+}
+
+/* 攻擊完好碉堡內敵子（觸發破盾退回）的提示圈 */
+.hint-bunker-break {
+  position: absolute;
+  z-index: 3;
+  inset: 5%;
+  border-radius: 50%;
+  border: max(3px, calc(var(--board-size) * 0.0085)) dashed rgba(108, 206, 255, 0.96);
+  box-shadow: 0 0 10px rgba(92, 180, 255, 0.72);
+  pointer-events: none;
+}
+
+/* 傳送門地形樣式（白黑底線雙向連通） */
+.square.terrain-portal {
+  box-shadow:
+    inset 0 0 0 1.5px rgba(176, 122, 255, 0.72),
+    inset 0 0 12px rgba(140, 82, 245, 0.28);
+  background-image: radial-gradient(
+    circle at center,
+    rgba(164, 102, 255, 0.34) 0%,
+    rgba(116, 62, 214, 0.14) 62%,
+    transparent 100%
+  );
+}
+
+.square.terrain-portal .terrain-tag {
+  color: #e2c8ff;
+}
+
+/* 有棋子站於傳送門上時淡化背景漩渦圖示，維持棋子可讀性 */
+.square.terrain-portal.portal-occupied .terrain-icon {
+  opacity: 0.36;
+}
+
+/* 可合法進入傳送門的紫色提示圈 */
+.hint-portal {
+  position: absolute;
+  z-index: 3;
+  inset: 6%;
+  border-radius: 50%;
+  border: max(3px, calc(var(--board-size) * 0.008)) solid rgba(184, 132, 255, 0.96);
+  box-shadow:
+    0 0 10px rgba(164, 102, 255, 0.72),
+    inset 0 0 6px rgba(184, 132, 255, 0.45);
+  pointer-events: none;
+}
+
+/* 進入傳送門並於出口（或入口）吃子時的紫紅雙色強調提示圈 */
+.hint-portal.is-capture {
+  inset: 5%;
+  border-color: rgba(242, 96, 148, 0.96);
+  box-shadow:
+    0 0 0 max(2px, calc(var(--board-size) * 0.004)) rgba(176, 118, 255, 0.92),
+    0 0 12px rgba(235, 86, 152, 0.78);
 }
 
 .terrain-summary-pill {
@@ -2393,6 +2607,82 @@ body.is-resizing-h {
   0% { opacity: 1; transform: scale(0.75); }
   55% { opacity: 0.9; transform: scale(1.08); }
   100% { opacity: 0; transform: scale(1.18); }
+}
+
+.square.treasure-pickup-flash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(255, 238, 152, 0.92) 0%,
+    rgba(242, 188, 52, 0.56) 58%,
+    transparent 100%
+  );
+  animation: treasureFlashPop 300ms ease-out forwards;
+}
+
+@keyframes treasureFlashPop {
+  0% { opacity: 1; transform: scale(0.75); }
+  50% { opacity: 0.95; transform: scale(1.1); }
+  100% { opacity: 0; transform: scale(1.22); }
+}
+
+.flying-piece.is-bunker-lunge {
+  transition: transform 95ms cubic-bezier(0.2, 0.85, 0.35, 1);
+}
+
+.flying-piece.is-bunker-lunge .flying-piece-inner {
+  filter: drop-shadow(0 6px 8px rgba(0, 0, 0, 0.5));
+}
+
+.flying-piece.is-bunker-recoil {
+  transition: transform 115ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.square.bunker-break-flash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(224, 245, 255, 0.94) 0%,
+    rgba(102, 192, 255, 0.62) 52%,
+    transparent 100%
+  );
+  animation: bunkerBreakPop 300ms ease-out forwards;
+}
+
+@keyframes bunkerBreakPop {
+  0% { opacity: 1; transform: scale(0.76); }
+  45% { opacity: 0.95; transform: scale(1.12); }
+  100% { opacity: 0; transform: scale(1.24); }
+}
+
+.square.portal-warp-flash::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  background: radial-gradient(
+    circle,
+    rgba(240, 224, 255, 0.95) 0%,
+    rgba(176, 116, 255, 0.68) 48%,
+    rgba(116, 56, 224, 0.25) 75%,
+    transparent 100%
+  );
+  animation: portalWarpPop 320ms ease-out forwards;
+}
+
+@keyframes portalWarpPop {
+  0% { opacity: 1; transform: scale(0.68); }
+  45% { opacity: 0.95; transform: scale(1.12); }
+  100% { opacity: 0; transform: scale(1.28); }
 }
 
 /* ============================================================================
@@ -3361,4 +3651,185 @@ select {
     flex-direction: column;
     align-items: stretch;
   }
+
+  .modal-draft.with-setup {
+    max-width: 100%;
+  }
+
+  .modal-draft.with-setup .draft-modal-layout {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .draft-setup-mobile-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    width: 100%;
+    padding: 8px 11px;
+    font-size: 12.5px;
+    font-weight: 600;
+  }
+
+  .draft-setup-pane.mobile-collapsed {
+    display: none;
+  }
+}
+
+/* 倒戈：最近一次叛變的棋子與走法標記 */
+.square.last-defect::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 1;
+  box-shadow: inset 0 0 0 max(3px, calc(var(--board-size) * 0.0065)) rgba(196, 120, 255, 0.95);
+}
+
+.history-defect-tag {
+  font-size: 10px;
+  color: #e2c4ff;
+  background-color: rgba(196, 120, 255, 0.16);
+  border: 1px solid rgba(196, 120, 255, 0.4);
+  border-radius: 3px;
+  padding: 0 3px;
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   地形自訂設定彈窗（4 檔位 ＋ 5 開關 ＋ 即時預覽）
+   ============================================================================ */
+.terrain-modal-card {
+  max-width: 440px;
+}
+
+.terrain-modal-body {
+  gap: 13px;
+}
+
+.terrain-section {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+
+.terrain-preset-group {
+  width: 100%;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.terrain-preset-group .seg-btn {
+  padding: 6px 4px;
+  text-align: center;
+}
+
+.terrain-toggle-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.terrain-toggle-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 8px 10px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  cursor: pointer;
+  transition: border-color 0.15s, background-color 0.15s, opacity 0.15s;
+}
+
+.terrain-toggle-item:hover:not(.is-disabled) {
+  border-color: var(--border-strong);
+  background-color: var(--bg-hover);
+}
+
+.terrain-toggle-item.is-disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.terrain-toggle-item input[type="checkbox"] {
+  margin-top: 2px;
+  width: 16px;
+  height: 16px;
+  accent-color: var(--accent);
+  flex-shrink: 0;
+  cursor: inherit;
+}
+
+.terrain-toggle-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.terrain-toggle-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+}
+
+.terrain-toggle-name {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-main);
+}
+
+.terrain-toggle-count {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--accent-hover);
+  font-variant-numeric: tabular-nums;
+}
+
+.terrain-toggle-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.35;
+}
+
+.terrain-preview-box {
+  background-color: var(--bg-app);
+  border: 1px solid var(--border-subtle);
+  border-radius: 8px;
+  padding: 9px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.terrain-preview-label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.terrain-preview-summary {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  line-height: 1.45;
+}
+
+.terrain-preview-summary.is-none {
+  color: var(--text-dim);
+}
+
+.terrain-modal-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 4px;
+}
+
+.terrain-modal-footer .action-btn {
+  padding: 7px 14px;
 }

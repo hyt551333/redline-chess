@@ -19,6 +19,9 @@ window.ChessApp.Rules = (function () {
     PROMOTION_TYPES,
     TERRAIN_HILL,
     TERRAIN_MINE,
+    TERRAIN_TREASURE,
+    TERRAIN_BUNKER,
+    TERRAIN_PORTAL,
     DICE_SIDES,
     COMP_DICE_PER_LOSS,
     WAR_LOSS_LIMIT,
@@ -26,8 +29,12 @@ window.ChessApp.Rules = (function () {
     SHOP_ITEMS,
   } = window.ChessApp.Config;
 
-  function inBounds(r, c) {
-    return r >= 0 && r < BOARD_SIZE && c >= 0 && c < BOARD_SIZE;
+  function getBoardSize(grid) {
+    return (Array.isArray(grid) && grid.length > 0) ? grid.length : BOARD_SIZE;
+  }
+
+  function inBounds(r, c, size = BOARD_SIZE) {
+    return r >= 0 && r < size && c >= 0 && c < size;
   }
 
   function getColor(piece) {
@@ -42,28 +49,30 @@ window.ChessApp.Rules = (function () {
     return color === 'w' ? 'b' : 'w';
   }
 
-  function toAlgebraic(r, c) {
-    return FILES[c] + (BOARD_SIZE - r);
+  function toAlgebraic(r, c, size = BOARD_SIZE) {
+    return FILES[c] + (size - r);
   }
 
-  function fromAlgebraic(sq) {
-    if (!sq || sq.length !== 2) return null;
-    const c = FILES.indexOf(sq[0]);
-    const rank = parseInt(sq[1], 10);
-    if (c < 0 || isNaN(rank) || rank < 1 || rank > 8) return null;
-    return { r: BOARD_SIZE - rank, c };
+  function fromAlgebraic(sq, size = BOARD_SIZE) {
+    if (!sq || typeof sq !== 'string') return null;
+    const m = /^([a-l])(\d{1,2})$/.exec(sq.trim());
+    if (!m) return null;
+    const c = FILES.indexOf(m[1]);
+    const rank = parseInt(m[2], 10);
+    if (c < 0 || c >= size || isNaN(rank) || rank < 1 || rank > size) return null;
+    return { r: size - rank, c };
   }
 
   function cloneBoard(board) {
     return board.map((row) => row.slice());
   }
 
-  function createEmptyBoard() {
-    return Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null));
+  function createEmptyBoard(size = BOARD_SIZE) {
+    return Array.from({ length: size }, () => Array(size).fill(null));
   }
 
-  function createEmptyTerrain() {
-    return Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null));
+  function createEmptyTerrain(size = BOARD_SIZE) {
+    return Array.from({ length: size }, () => Array(size).fill(null));
   }
 
   /**
@@ -74,13 +83,26 @@ window.ChessApp.Rules = (function () {
     return type ? (WAR_LOSS_VALUES[type] || 0) : 0;
   }
 
-  function cloneTerrain(terrain) {
-    if (!terrain) return createEmptyTerrain();
+  function cloneTerrain(terrain, size = BOARD_SIZE) {
+    if (!terrain) return createEmptyTerrain(size);
+    const tSize = getBoardSize(terrain);
+    if (tSize !== size) {
+      const next = createEmptyTerrain(size);
+      const copyLen = Math.min(tSize, size);
+      for (let r = 0; r < copyLen; r++) {
+        for (let c = 0; c < copyLen; c++) {
+          next[r][c] = terrain[r][c] || null;
+        }
+      }
+      return next;
+    }
     return terrain.map((row) => row.slice());
   }
 
   function getTerrainAt(terrain, r, c) {
-    if (!terrain || !inBounds(r, c)) return null;
+    if (!terrain) return null;
+    const size = getBoardSize(terrain);
+    if (!inBounds(r, c, size)) return null;
     return terrain[r][c] || null;
   }
 
@@ -92,17 +114,57 @@ window.ChessApp.Rules = (function () {
     return getTerrainAt(terrain, r, c) === TERRAIN_MINE;
   }
 
+  function isTreasure(terrain, r, c) {
+    return getTerrainAt(terrain, r, c) === TERRAIN_TREASURE;
+  }
+
+  function isBunker(terrain, r, c) {
+    return getTerrainAt(terrain, r, c) === TERRAIN_BUNKER;
+  }
+
+  function isPortal(terrain, r, c) {
+    return getTerrainAt(terrain, r, c) === TERRAIN_PORTAL;
+  }
+
+  function findOtherPortal(terrain, r, c) {
+    if (!terrain) return null;
+    const size = getBoardSize(terrain);
+    for (let pr = 0; pr < size; pr++) {
+      for (let pc = 0; pc < size; pc++) {
+        if ((pr !== r || pc !== c) && terrain[pr][pc] === TERRAIN_PORTAL) {
+          return { r: pr, c: pc };
+        }
+      }
+    }
+    return null;
+  }
+
+  /**
+   * 判斷目標格是否觸發碉堡免死護盾（綁定完好碉堡格、且國王例外）
+   */
+  function isBunkerProtected(terrain, r, c, targetPiece) {
+    return Boolean(targetPiece && getType(targetPiece) !== 'K' && isBunker(terrain, r, c));
+  }
+
   function countTerrain(terrain) {
     let hills = 0;
     let mines = 0;
-    if (!terrain) return { hills, mines };
-    for (let r = 0; r < BOARD_SIZE; r++) {
-      for (let c = 0; c < BOARD_SIZE; c++) {
-        if (terrain[r][c] === TERRAIN_HILL) hills++;
-        else if (terrain[r][c] === TERRAIN_MINE) mines++;
+    let treasures = 0;
+    let bunkers = 0;
+    let portalCells = 0;
+    if (!terrain) return { hills, mines, treasures, bunkers, portals: 0 };
+    const size = getBoardSize(terrain);
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const t = terrain[r][c];
+        if (t === TERRAIN_HILL) hills++;
+        else if (t === TERRAIN_MINE) mines++;
+        else if (t === TERRAIN_TREASURE) treasures++;
+        else if (t === TERRAIN_BUNKER) bunkers++;
+        else if (t === TERRAIN_PORTAL) portalCells++;
       }
     }
-    return { hills, mines };
+    return { hills, mines, treasures, bunkers, portals: Math.floor(portalCells / 2) };
   }
 
   function cloneEp(ep) {
@@ -110,18 +172,25 @@ window.ChessApp.Rules = (function () {
   }
 
   function getPositionKey(board, turn, epTarget, terrain = null) {
+    const size = getBoardSize(board);
     let rows = '';
-    for (let r = 0; r < BOARD_SIZE; r++) {
-      for (let c = 0; c < BOARD_SIZE; c++) {
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
         rows += board[r][c] || '..';
       }
     }
     let terr = '';
     if (terrain) {
-      for (let r = 0; r < BOARD_SIZE; r++) {
-        for (let c = 0; c < BOARD_SIZE; c++) {
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
           const t = terrain[r][c];
-          terr += t === TERRAIN_HILL ? 'H' : (t === TERRAIN_MINE ? 'M' : '.');
+          terr += t === TERRAIN_HILL
+            ? 'H'
+            : (t === TERRAIN_MINE
+                ? 'M'
+                : (t === TERRAIN_TREASURE
+                    ? 'T'
+                    : (t === TERRAIN_BUNKER ? 'B' : (t === TERRAIN_PORTAL ? 'P' : '.'))));
         }
       }
     }
@@ -132,8 +201,9 @@ window.ChessApp.Rules = (function () {
   /**
    * 從任意 8x8 盤面建立正式對局狀態（標準開局與骰子組軍共用）
    */
-  function isOwnHalfRow(r, color) {
-    return color === 'w' ? (r >= 4 && r <= 7) : (r >= 0 && r <= 3);
+  function isOwnHalfRow(r, color, size = BOARD_SIZE) {
+    const half = size / 2;
+    return color === 'w' ? (r >= half && r < size) : (r >= 0 && r < half);
   }
 
   function createStateFromBoard(
@@ -146,7 +216,8 @@ window.ChessApp.Rules = (function () {
     options = null
   ) {
     const cloned = cloneBoard(board);
-    const clonedTerrain = cloneTerrain(terrain);
+    const boardSize = getBoardSize(cloned);
+    const clonedTerrain = cloneTerrain(terrain, boardSize);
     const ep = cloneEp(epTarget);
     const opts = options || {};
     const economyEnabled = Boolean(opts.economyEnabled);
@@ -200,8 +271,9 @@ window.ChessApp.Rules = (function () {
     const oppKingExposedAtStart = isInCheck(cloned, oppositeColor(turn), clonedTerrain);
 
     const state = {
+      boardSize,
       board: cloned,
-      terrain: clonedTerrain, // [M2] 8x8 中立地形陣列（null | 'hill' | 'mine'）
+      terrain: clonedTerrain, // [M2] N×N 中立地形陣列（null | 'hill' | 'mine' | 'treasure' | 'bunker' | 'portal'）
       turn,
       enPassantTarget: ep,
       halfmoveClock,
@@ -211,8 +283,8 @@ window.ChessApp.Rules = (function () {
       captured: { w: [], b: [] },
       totalTimeMs: { w: 0, b: 0 },
       economyEnabled,           // [M3] 是否啟用盤中經濟（補償骰／錢包／空降）
-      attritionEnabled,         // [M4] 是否啟用戰損 20 殲滅勝（與吃王構成雙勝利條件）
-      warLossLimit,             // [M4] 戰損達標上限（預設 20 分）
+      attritionEnabled,         // [M4] 是否啟用戰損上限（達標後每回合倒戈）
+      warLossLimit,             // [M4] 戰損上限（20／30／40）
       warLoss: initWarLoss,     // [M4] 雙方累計戰損值（w：白方戰損、b：黑方戰損）
       wallet: initWallet,       // [M1/M3] 雙方對局積分錢包
       compDice: initCompDice,   // [M3] 雙方累積補償骰次數
@@ -223,7 +295,7 @@ window.ChessApp.Rules = (function () {
       inCheck: false,
       gameOver: false,
       winner: null,
-      endReason: null, // 'king-captured' | 'attrition' | 'mutual-attrition' | 'checkmate' | 'stalemate' | 'insufficient' | 'repetition' | 'fifty-move'
+      endReason: null, // 'king-captured' | 'checkmate' | 'stalemate' | 'insufficient' | 'repetition' | 'fifty-move'
     };
 
     evaluateGameStatus(state);
@@ -247,35 +319,37 @@ window.ChessApp.Rules = (function () {
   // --- 受攻擊判定 & 將軍檢查 ------------------------------------------------
 
   function findKing(board, color) {
+    const size = getBoardSize(board);
     const target = color + 'K';
-    for (let r = 0; r < BOARD_SIZE; r++) {
-      for (let c = 0; c < BOARD_SIZE; c++) {
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
         if (board[r][c] === target) return { r, c };
       }
     }
     return null;
   }
 
-  function isSquareAttacked(board, r, c, byColor, terrain = null) {
+  function isSquareDirectlyAttacked(board, r, c, byColor, terrain = null) {
+    const size = getBoardSize(board);
     const pawnSourceRow = byColor === 'w' ? r + 1 : r - 1;
-    if (inBounds(pawnSourceRow, c - 1) && board[pawnSourceRow][c - 1] === byColor + 'P') return true;
-    if (inBounds(pawnSourceRow, c + 1) && board[pawnSourceRow][c + 1] === byColor + 'P') return true;
+    if (inBounds(pawnSourceRow, c - 1, size) && board[pawnSourceRow][c - 1] === byColor + 'P') return true;
+    if (inBounds(pawnSourceRow, c + 1, size) && board[pawnSourceRow][c + 1] === byColor + 'P') return true;
 
     const enemyN = byColor + 'N';
     for (let i = 0; i < KNIGHT_OFFSETS.length; i++) {
       const nr = r + KNIGHT_OFFSETS[i][0];
       const nc = c + KNIGHT_OFFSETS[i][1];
-      if (inBounds(nr, nc) && board[nr][nc] === enemyN) return true;
+      if (inBounds(nr, nc, size) && board[nr][nc] === enemyN) return true;
     }
 
     const enemyK = byColor + 'K';
     for (let i = 0; i < ALL_DIRS.length; i++) {
       const nr = r + ALL_DIRS[i][0];
       const nc = c + ALL_DIRS[i][1];
-      if (inBounds(nr, nc) && board[nr][nc] === enemyK) return true;
+      if (inBounds(nr, nc, size) && board[nr][nc] === enemyK) return true;
     }
 
-    // [M2] 山丘阻擋車／象／后射線；地雷不阻擋射線
+    // [M2] 僅山丘阻擋射線；地雷、寶藏、碉堡與傳送門皆不阻擋射線
     const enemyR = byColor + 'R';
     const enemyQ = byColor + 'Q';
     for (let i = 0; i < ORTHOGONAL_DIRS.length; i++) {
@@ -283,7 +357,7 @@ window.ChessApp.Rules = (function () {
       const dc = ORTHOGONAL_DIRS[i][1];
       let nr = r + dr;
       let nc = c + dc;
-      while (inBounds(nr, nc)) {
+      while (inBounds(nr, nc, size)) {
         if (isHill(terrain, nr, nc)) break;
         const p = board[nr][nc];
         if (p) {
@@ -301,7 +375,7 @@ window.ChessApp.Rules = (function () {
       const dc = DIAGONAL_DIRS[i][1];
       let nr = r + dr;
       let nc = c + dc;
-      while (inBounds(nr, nc)) {
+      while (inBounds(nr, nc, size)) {
         if (isHill(terrain, nr, nc)) break;
         const p = board[nr][nc];
         if (p) {
@@ -316,7 +390,107 @@ window.ChessApp.Rules = (function () {
     return false;
   }
 
+  /**
+   * 判斷 byColor 是否有任何棋子能合法（偽合法）走進空目標格 (r, c)
+   * 用於傳送門攻擊判定：特別區分「兵直走 1/2 步進空門」，不計入無法走空格的斜吃
+   */
+  function canColorMoveIntoEmptySquare(board, r, c, byColor, terrain = null) {
+    const size = getBoardSize(board);
+    // 1. 兵直走 1 步或起始列直走 2 步
+    const pawnOneBackR = byColor === 'w' ? r + 1 : r - 1;
+    const pawnStartRow = byColor === 'w' ? (size - 2) : 1;
+    if (inBounds(pawnOneBackR, c, size)) {
+      if (board[pawnOneBackR][c] === byColor + 'P') return true;
+      const pawnTwoBackR = byColor === 'w' ? r + 2 : r - 2;
+      if (
+        pawnTwoBackR === pawnStartRow &&
+        inBounds(pawnTwoBackR, c, size) &&
+        !board[pawnOneBackR][c] &&
+        !isHill(terrain, pawnOneBackR, c) &&
+        board[pawnTwoBackR][c] === byColor + 'P'
+      ) {
+        return true;
+      }
+    }
 
+    // 2. 騎士、國王、車／象／后（進空格的幾何與攻擊一致）
+    const enemyN = byColor + 'N';
+    for (let i = 0; i < KNIGHT_OFFSETS.length; i++) {
+      const nr = r + KNIGHT_OFFSETS[i][0];
+      const nc = c + KNIGHT_OFFSETS[i][1];
+      if (inBounds(nr, nc, size) && board[nr][nc] === enemyN) return true;
+    }
+
+    const enemyK = byColor + 'K';
+    for (let i = 0; i < ALL_DIRS.length; i++) {
+      const nr = r + ALL_DIRS[i][0];
+      const nc = c + ALL_DIRS[i][1];
+      if (inBounds(nr, nc, size) && board[nr][nc] === enemyK) return true;
+    }
+
+    const enemyR = byColor + 'R';
+    const enemyQ = byColor + 'Q';
+    for (let i = 0; i < ORTHOGONAL_DIRS.length; i++) {
+      const dr = ORTHOGONAL_DIRS[i][0];
+      const dc = ORTHOGONAL_DIRS[i][1];
+      let nr = r + dr;
+      let nc = c + dc;
+      while (inBounds(nr, nc, size)) {
+        if (isHill(terrain, nr, nc)) break;
+        const p = board[nr][nc];
+        if (p) {
+          if (p === enemyR || p === enemyQ) return true;
+          break;
+        }
+        nr += dr;
+        nc += dc;
+      }
+    }
+
+    const enemyB = byColor + 'B';
+    for (let i = 0; i < DIAGONAL_DIRS.length; i++) {
+      const dr = DIAGONAL_DIRS[i][0];
+      const dc = DIAGONAL_DIRS[i][1];
+      let nr = r + dr;
+      let nc = c + dc;
+      while (inBounds(nr, nc, size)) {
+        if (isHill(terrain, nr, nc)) break;
+        const p = board[nr][nc];
+        if (p) {
+          if (p === enemyB || p === enemyQ) return true;
+          break;
+        }
+        nr += dr;
+        nc += dc;
+      }
+    }
+
+    return false;
+  }
+
+  function isSquareAttacked(board, r, c, byColor, terrain = null) {
+    if (isSquareDirectlyAttacked(board, r, c, byColor, terrain)) return true;
+
+    if (isPortal(terrain, r, c)) {
+      const other = findOtherPortal(terrain, r, c);
+      if (other) {
+        const otherOcc = board[other.r][other.c];
+        if (!otherOcc) {
+          // 對端傳送門為空：凡能走進對端空門的敵子（含直走 1/2 步的敵兵）皆攻擊此門
+          if (canColorMoveIntoEmptySquare(board, other.r, other.c, byColor, terrain)) {
+            return true;
+          }
+        } else if (getColor(otherOcc) !== byColor && !board[r][c]) {
+          // 對端門有守方棋子且此門為空：能直接吃掉對端門守方棋子的敵子會順勢傳到此門
+          if (isSquareDirectlyAttacked(board, other.r, other.c, byColor, terrain)) {
+            return true;
+          }
+        }
+      }
+    }
+
+    return false;
+  }
 
   function isInCheck(board, color, terrain = null) {
     const kingPos = findKing(board, color);
@@ -324,37 +498,62 @@ window.ChessApp.Rules = (function () {
     return isSquareAttacked(board, kingPos.r, kingPos.c, oppositeColor(color), terrain);
   }
 
-  // --- 輕量級原地走法（支援 M2 地雷同歸於盡與撤銷還原） ---------------------
+  // --- 輕量級原地走法（支援 M2 地雷同歸於盡、寶藏、碉堡破盾與傳送門撤銷還原） --
 
   function applyMoveFast(board, move, terrain = null) {
-    board[move.from.r][move.from.c] = null;
-    if (move.isEnPassant && move.capturedPos) {
-      board[move.capturedPos.r][move.capturedPos.c] = null;
+    if (move.bunkerBreak) {
+      if (terrain) {
+        const bPos = move.bunkerPos || move.to;
+        terrain[bPos.r][bPos.c] = null;
+      }
+      return;
     }
+
+    board[move.from.r][move.from.c] = null;
+    if (move.captured) {
+      const capPos = move.capturedPos || move.to;
+      board[capPos.r][capPos.c] = null;
+    }
+
+    const dest = move.teleportTo || move.to;
     if (move.triggeredMine) {
-      board[move.to.r][move.to.c] = null;
+      board[dest.r][dest.c] = null;
       if (terrain) terrain[move.to.r][move.to.c] = null;
     } else {
-      board[move.to.r][move.to.c] = move.promotedTo || move.piece;
+      board[dest.r][dest.c] = move.promotedTo || move.piece;
+      if (move.collectedTreasure && terrain) {
+        terrain[move.to.r][move.to.c] = null;
+      }
     }
   }
 
   function revertMoveFast(board, move, terrain = null) {
-    board[move.from.r][move.from.c] = move.piece;
-    if (move.isEnPassant && move.capturedPos) {
-      board[move.to.r][move.to.c] = null;
-      board[move.capturedPos.r][move.capturedPos.c] = move.captured;
-    } else {
-      board[move.to.r][move.to.c] = move.captured;
+    if (move.bunkerBreak) {
+      if (terrain) {
+        const bPos = move.bunkerPos || move.to;
+        terrain[bPos.r][bPos.c] = TERRAIN_BUNKER;
+      }
+      return;
     }
+
+    const dest = move.teleportTo || move.to;
+    board[dest.r][dest.c] = null;
+    if (move.captured) {
+      const capPos = move.capturedPos || move.to;
+      board[capPos.r][capPos.c] = move.captured;
+    }
+    board[move.from.r][move.from.c] = move.piece;
+
     if (move.triggeredMine && terrain) {
       terrain[move.to.r][move.to.c] = TERRAIN_MINE;
+    } else if (move.collectedTreasure && terrain) {
+      terrain[move.to.r][move.to.c] = TERRAIN_TREASURE;
     }
   }
 
   function getNextEnPassantTarget(move) {
-    // 若士兵雙步衝刺後踩雷陣亡，盤面已無該兵，不產生吃過路兵目標
-    if (move.triggeredMine) return null;
+    // 踩雷、破盾或觸發傳送皆不產生吃過路兵目標
+    if (move.triggeredMine || move.bunkerBreak || move.teleportTo) return null;
     if (getType(move.piece) === 'P' && Math.abs(move.to.r - move.from.r) === 2) {
       return { r: (move.from.r + move.to.r) / 2, c: move.from.c };
     }
@@ -363,7 +562,59 @@ window.ChessApp.Rules = (function () {
 
   // --- 偽合法走法產生器 -----------------------------------------------------
 
+  /**
+   * 結算走進目標格 to 時的傳送門規則：
+   *   - 出口有友軍棋子（含棋子自身站於出口）→ 禁止進入入口門
+   *   - 入口為空、出口有敵子 → 傳送並吃掉出口敵子（capturedPos = exit）
+   *   - 入口有敵子、出口為空 → 吃掉入口敵子並順勢傳送至出口（capturedPos = to）
+   */
+  function resolvePortalDestination(board, color, to, targetAtEntry, terrain) {
+    if (!isPortal(terrain, to.r, to.c)) {
+      return {
+        allowed: true,
+        teleportTo: null,
+        captured: targetAtEntry || null,
+        capturedPos: targetAtEntry ? { r: to.r, c: to.c } : null,
+      };
+    }
+
+    const exit = findOtherPortal(terrain, to.r, to.c);
+    if (!exit) {
+      return {
+        allowed: true,
+        teleportTo: null,
+        captured: targetAtEntry || null,
+        capturedPos: targetAtEntry ? { r: to.r, c: to.c } : null,
+      };
+    }
+
+    const targetAtExit = board[exit.r][exit.c];
+    if (targetAtExit && getColor(targetAtExit) === color) {
+      return { allowed: false };
+    }
+    if (targetAtEntry && targetAtExit) {
+      return { allowed: false };
+    }
+
+    if (targetAtExit) {
+      return {
+        allowed: true,
+        teleportTo: { r: exit.r, c: exit.c },
+        captured: targetAtExit,
+        capturedPos: { r: exit.r, c: exit.c },
+      };
+    }
+
+    return {
+      allowed: true,
+      teleportTo: { r: exit.r, c: exit.c },
+      captured: targetAtEntry || null,
+      capturedPos: targetAtEntry ? { r: to.r, c: to.c } : null,
+    };
+  }
+
   function generateRayMoves(board, r, c, color, directions, moves, terrain) {
+    const size = getBoardSize(board);
     const piece = board[r][c];
     for (let i = 0; i < directions.length; i++) {
       const dr = directions[i][0];
@@ -371,28 +622,63 @@ window.ChessApp.Rules = (function () {
       let nr = r + dr;
       let nc = c + dc;
 
-      while (inBounds(nr, nc)) {
-        // [M2] 山丘阻擋射線，不可停留亦不可穿越
+      while (inBounds(nr, nc, size)) {
+        // 僅山丘阻擋射線；地雷、寶藏、碉堡與傳送門皆可跨過
         if (isHill(terrain, nr, nc)) break;
 
         const target = board[nr][nc];
         const hitMine = isMine(terrain, nr, nc);
+        const hitTreasure = isTreasure(terrain, nr, nc);
         if (!target) {
-          moves.push({
-            from: { r, c }, to: { r: nr, c: nc },
-            piece, captured: null, promotedTo: null,
-            isEnPassant: false, capturedPos: null,
-            triggeredMine: hitMine,
-          });
-          // 地雷不阻擋路徑：即使此格有地雷，車／象／后仍可繼續跨過往前搜尋
-        } else {
-          if (getColor(target) !== color) {
+          const portalRes = resolvePortalDestination(board, color, { r: nr, c: nc }, null, terrain);
+          if (portalRes.allowed) {
             moves.push({
               from: { r, c }, to: { r: nr, c: nc },
-              piece, captured: target, promotedTo: null,
-              isEnPassant: false, capturedPos: null,
+              piece,
+              captured: portalRes.captured,
+              promotedTo: null,
+              isEnPassant: false,
+              capturedPos: portalRes.capturedPos,
               triggeredMine: hitMine,
+              collectedTreasure: hitTreasure,
+              bunkerBreak: false,
+              teleportTo: portalRes.teleportTo,
             });
+          }
+          // 即使此格傳送門因出口有友軍而不可停留，滑行棋子仍可繼續跨過往前搜尋
+        } else {
+          if (getColor(target) !== color) {
+            const breaksBunker = isBunkerProtected(terrain, nr, nc, target);
+            if (breaksBunker) {
+              moves.push({
+                from: { r, c }, to: { r: nr, c: nc },
+                piece,
+                captured: null,
+                promotedTo: null,
+                isEnPassant: false,
+                capturedPos: null,
+                triggeredMine: false,
+                collectedTreasure: false,
+                bunkerBreak: true,
+                teleportTo: null,
+              });
+            } else {
+              const portalRes = resolvePortalDestination(board, color, { r: nr, c: nc }, target, terrain);
+              if (portalRes.allowed) {
+                moves.push({
+                  from: { r, c }, to: { r: nr, c: nc },
+                  piece,
+                  captured: portalRes.captured,
+                  promotedTo: null,
+                  isEnPassant: false,
+                  capturedPos: portalRes.capturedPos,
+                  triggeredMine: hitMine,
+                  collectedTreasure: hitTreasure,
+                  bunkerBreak: false,
+                  teleportTo: portalRes.teleportTo,
+                });
+              }
+            }
           }
           break;
         }
@@ -403,116 +689,218 @@ window.ChessApp.Rules = (function () {
   }
 
   function generateOffsetMoves(board, r, c, color, offsets, moves, terrain) {
+    const size = getBoardSize(board);
     const piece = board[r][c];
     const isKing = getType(piece) === 'K';
     for (let i = 0; i < offsets.length; i++) {
       const nr = r + offsets[i][0];
       const nc = c + offsets[i][1];
-      if (!inBounds(nr, nc)) continue;
+      if (!inBounds(nr, nc, size)) continue;
 
-      // [M2] 山丘不可停留；國王禁止走進地雷格（視同禁區）
       if (isHill(terrain, nr, nc)) continue;
       const hitMine = isMine(terrain, nr, nc);
       if (isKing && hitMine) continue;
+      const hitTreasure = isTreasure(terrain, nr, nc);
 
       const target = board[nr][nc];
       if (!target || getColor(target) !== color) {
+        const breaksBunker = Boolean(target && isBunkerProtected(terrain, nr, nc, target));
+        if (breaksBunker) {
+          moves.push({
+            from: { r, c }, to: { r: nr, c: nc },
+            piece,
+            captured: null,
+            promotedTo: null,
+            isEnPassant: false,
+            capturedPos: null,
+            triggeredMine: false,
+            collectedTreasure: false,
+            bunkerBreak: true,
+            teleportTo: null,
+          });
+          continue;
+        }
+
+        const portalRes = resolvePortalDestination(board, color, { r: nr, c: nc }, target || null, terrain);
+        if (!portalRes.allowed) continue;
+
         moves.push({
           from: { r, c }, to: { r: nr, c: nc },
-          piece, captured: target || null, promotedTo: null,
-          isEnPassant: false, capturedPos: null,
+          piece,
+          captured: portalRes.captured,
+          promotedTo: null,
+          isEnPassant: false,
+          capturedPos: portalRes.capturedPos,
           triggeredMine: hitMine,
+          collectedTreasure: hitTreasure,
+          bunkerBreak: false,
+          teleportTo: portalRes.teleportTo,
         });
       }
     }
   }
 
-  function pushPawnMoveWithPromo(moves, from, to, piece, captured, color, promoRow, triggeredMine) {
-    // 若士兵踩進底線地雷格，停留瞬間即同歸於盡，不觸發升變
-    if (triggeredMine) {
+  function pushPawnMoveWithPromo(
+    moves, from, to, piece, captured, color, promoRow,
+    triggeredMine, collectedTreasure = false, bunkerBreak = false,
+    teleportTo = null, capturedPos = null
+  ) {
+    if (bunkerBreak) {
       moves.push({
-        from, to, piece, captured,
+        from, to, piece,
+        captured: null,
         promotedTo: null,
         isEnPassant: false, capturedPos: null,
-        triggeredMine: true,
+        triggeredMine: false,
+        collectedTreasure: false,
+        bunkerBreak: true,
+        teleportTo: null,
       });
       return;
     }
 
-    if (to.r === promoRow) {
+    if (triggeredMine) {
+      moves.push({
+        from, to, piece, captured,
+        promotedTo: null,
+        isEnPassant: false,
+        capturedPos: captured ? (capturedPos || { r: to.r, c: to.c }) : null,
+        triggeredMine: true,
+        collectedTreasure: false,
+        bunkerBreak: false,
+        teleportTo: null,
+      });
+      return;
+    }
+
+    // 入口格或出口格任一端位於升變底線即觸發四選一升變
+    const shouldPromote = to.r === promoRow || Boolean(teleportTo && teleportTo.r === promoRow);
+    const resolvedCapPos = captured ? (capturedPos || { r: to.r, c: to.c }) : null;
+
+    if (shouldPromote) {
       for (let i = 0; i < PROMOTION_TYPES.length; i++) {
         moves.push({
           from, to, piece, captured,
           promotedTo: color + PROMOTION_TYPES[i].type,
-          isEnPassant: false, capturedPos: null,
+          isEnPassant: false,
+          capturedPos: resolvedCapPos,
           triggeredMine: false,
+          collectedTreasure: Boolean(collectedTreasure),
+          bunkerBreak: false,
+          teleportTo: teleportTo ? { r: teleportTo.r, c: teleportTo.c } : null,
         });
       }
     } else {
       moves.push({
         from, to, piece, captured,
         promotedTo: null,
-        isEnPassant: false, capturedPos: null,
+        isEnPassant: false,
+        capturedPos: resolvedCapPos,
         triggeredMine: false,
+        collectedTreasure: Boolean(collectedTreasure),
+        bunkerBreak: false,
+        teleportTo: teleportTo ? { r: teleportTo.r, c: teleportTo.c } : null,
       });
     }
   }
 
   function generatePawnMoves(board, r, c, color, epTarget, moves, terrain) {
+    const size = getBoardSize(board);
     const piece = board[r][c];
     const dir = color === 'w' ? -1 : 1;
-    const startRow = color === 'w' ? 6 : 1;
-    const promoRow = color === 'w' ? 0 : 7;
+    const startRow = color === 'w' ? (size - 2) : 1;
+    const promoRow = color === 'w' ? 0 : (size - 1);
 
     const oneR = r + dir;
-    if (inBounds(oneR, c) && !board[oneR][c] && !isHill(terrain, oneR, c)) {
-      pushPawnMoveWithPromo(
-        moves,
-        { r, c },
-        { r: oneR, c },
-        piece,
-        null,
-        color,
-        promoRow,
-        isMine(terrain, oneR, c)
-      );
+    if (inBounds(oneR, c, size) && !board[oneR][c] && !isHill(terrain, oneR, c)) {
+      const portalOne = resolvePortalDestination(board, color, { r: oneR, c }, null, terrain);
+      if (portalOne.allowed) {
+        pushPawnMoveWithPromo(
+          moves,
+          { r, c },
+          { r: oneR, c },
+          piece,
+          portalOne.captured,
+          color,
+          promoRow,
+          isMine(terrain, oneR, c),
+          isTreasure(terrain, oneR, c),
+          false,
+          portalOne.teleportTo,
+          portalOne.capturedPos
+        );
+      }
 
-      // 雙步前進：前方 1 格若為地雷可安全跨過；目標格不可為棋子或山丘
+      // 雙步前進：前方 1 格若為地雷／寶藏／傳送門可跨過不觸發
       const twoR = r + dir * 2;
-      if (r === startRow && inBounds(twoR, c) && !board[twoR][c] && !isHill(terrain, twoR, c)) {
-        moves.push({
-          from: { r, c }, to: { r: twoR, c },
-          piece, captured: null, promotedTo: null,
-          isEnPassant: false, capturedPos: null,
-          triggeredMine: isMine(terrain, twoR, c),
-        });
+      if (r === startRow && inBounds(twoR, c, size) && !board[twoR][c] && !isHill(terrain, twoR, c)) {
+        const portalTwo = resolvePortalDestination(board, color, { r: twoR, c }, null, terrain);
+        if (portalTwo.allowed) {
+          pushPawnMoveWithPromo(
+            moves,
+            { r, c },
+            { r: twoR, c },
+            piece,
+            portalTwo.captured,
+            color,
+            promoRow,
+            isMine(terrain, twoR, c),
+            isTreasure(terrain, twoR, c),
+            false,
+            portalTwo.teleportTo,
+            portalTwo.capturedPos
+          );
+        }
       }
     }
 
     const captureCols = [c - 1, c + 1];
     for (let i = 0; i < captureCols.length; i++) {
       const nc = captureCols[i];
-      if (!inBounds(oneR, nc) || isHill(terrain, oneR, nc)) continue;
+      if (!inBounds(oneR, nc, size) || isHill(terrain, oneR, nc)) continue;
 
       const target = board[oneR][nc];
       const hitMine = isMine(terrain, oneR, nc);
+      const hitTreasure = isTreasure(terrain, oneR, nc);
       if (target && getColor(target) !== color) {
-        pushPawnMoveWithPromo(moves, { r, c }, { r: oneR, c: nc }, piece, target, color, promoRow, hitMine);
+        const breaksBunker = isBunkerProtected(terrain, oneR, nc, target);
+        if (breaksBunker) {
+          pushPawnMoveWithPromo(
+            moves, { r, c }, { r: oneR, c: nc }, piece,
+            null, color, promoRow, false, false, true, null, null
+          );
+        } else {
+          const portalCap = resolvePortalDestination(board, color, { r: oneR, c: nc }, target, terrain);
+          if (portalCap.allowed) {
+            pushPawnMoveWithPromo(
+              moves, { r, c }, { r: oneR, c: nc }, piece,
+              portalCap.captured, color, promoRow,
+              hitMine, hitTreasure, false,
+              portalCap.teleportTo, portalCap.capturedPos
+            );
+          }
+        }
       } else if (
         epTarget &&
         epTarget.r === oneR &&
         epTarget.c === nc &&
         board[r][nc] === oppositeColor(color) + 'P'
       ) {
+        const epVictim = board[r][nc];
+        const epBreaksBunker = isBunkerProtected(terrain, r, nc, epVictim);
         moves.push({
           from: { r, c },
           to: { r: oneR, c: nc },
           piece,
-          captured: board[r][nc],
+          captured: epBreaksBunker ? null : epVictim,
           promotedTo: null,
-          isEnPassant: true,
-          capturedPos: { r, c: nc },
-          triggeredMine: hitMine,
+          isEnPassant: !epBreaksBunker,
+          capturedPos: epBreaksBunker ? null : { r, c: nc },
+          triggeredMine: epBreaksBunker ? false : hitMine,
+          collectedTreasure: epBreaksBunker ? false : hitTreasure,
+          bunkerBreak: epBreaksBunker,
+          bunkerPos: epBreaksBunker ? { r, c: nc } : null,
+          teleportTo: null,
         });
       }
     }
@@ -569,9 +957,10 @@ window.ChessApp.Rules = (function () {
   }
 
   function getAllLegalMoves(board, color, epTarget, terrain = null, allowKingCapture = false) {
+    const size = getBoardSize(board);
     const legalMoves = [];
-    for (let r = 0; r < BOARD_SIZE; r++) {
-      for (let c = 0; c < BOARD_SIZE; c++) {
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
         const piece = board[r][c];
         if (piece && getColor(piece) === color) {
           const sqMoves = getLegalMovesForSquare(board, r, c, epTarget, terrain, allowKingCapture);
@@ -587,9 +976,10 @@ window.ChessApp.Rules = (function () {
   // --- 和棋與終局判定 -------------------------------------------------------
 
   function isInsufficientMaterial(board) {
+    const size = getBoardSize(board);
     const minors = [];
-    for (let r = 0; r < BOARD_SIZE; r++) {
-      for (let c = 0; c < BOARD_SIZE; c++) {
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
         const p = board[r][c];
         if (!p) continue;
         const type = p[1];
@@ -621,14 +1011,16 @@ window.ChessApp.Rules = (function () {
   }
 
   /**
-   * [M3] 取得 color 目前合法的空降空格（己方半場、無棋子、無山丘／地雷）
+   * [M3] 取得 color 目前合法的空降空格（己方半場、無棋子、無山丘／地雷／寶藏／碉堡／傳送門）
    */
   function getValidAirdropSquares(board, color, terrain = null) {
-    const rows = color === 'w' ? [4, 5, 6, 7] : [0, 1, 2, 3];
+    const size = getBoardSize(board);
+    const half = size / 2;
+    const rStart = color === 'w' ? half : 0;
+    const rEnd = color === 'w' ? size : half;
     const squares = [];
-    for (let i = 0; i < rows.length; i++) {
-      const r = rows[i];
-      for (let c = 0; c < BOARD_SIZE; c++) {
+    for (let r = rStart; r < rEnd; r++) {
+      for (let c = 0; c < size; c++) {
         if (!board[r][c] && (!terrain || !terrain[r][c])) {
           squares.push({ r, c });
         }
@@ -638,7 +1030,8 @@ window.ChessApp.Rules = (function () {
   }
 
   function isValidAirdropSquare(board, r, c, color, terrain = null) {
-    if (!inBounds(r, c) || !isOwnHalfRow(r, color)) return false;
+    const size = getBoardSize(board);
+    if (!inBounds(r, c, size) || !isOwnHalfRow(r, color, size)) return false;
     if (board[r][c]) return false;
     if (terrain && terrain[r][c]) return false;
     return true;
@@ -698,34 +1091,6 @@ window.ChessApp.Rules = (function () {
       state.winner = 'w';
       state.endReason = 'king-captured';
       return;
-    }
-
-    // 勝利條件 2（M4）：任一方累計戰損 >= 20 分，對方立即殲滅勝
-    if (state.attritionEnabled && state.warLoss) {
-      const limit = state.warLossLimit || WAR_LOSS_LIMIT;
-      const wCollapsed = (state.warLoss.w || 0) >= limit;
-      const bCollapsed = (state.warLoss.b || 0) >= limit;
-      if (wCollapsed && bCollapsed) {
-        state.inCheck = false;
-        state.gameOver = true;
-        state.winner = null;
-        state.endReason = 'mutual-attrition';
-        return;
-      }
-      if (wCollapsed) {
-        state.inCheck = false;
-        state.gameOver = true;
-        state.winner = 'b';
-        state.endReason = 'attrition';
-        return;
-      }
-      if (bCollapsed) {
-        state.inCheck = false;
-        state.gameOver = true;
-        state.winner = 'w';
-        state.endReason = 'attrition';
-        return;
-      }
     }
 
     const legalMoves = getAllLegalMoves(
@@ -827,6 +1192,8 @@ window.ChessApp.Rules = (function () {
     const piece = color + pieceType;
     state.board[r][c] = piece;
 
+    const size = state.boardSize || getBoardSize(state.board);
+    const sqStr = toAlgebraic(r, c, size);
     const action = {
       type: 'airdrop',
       color,
@@ -835,8 +1202,8 @@ window.ChessApp.Rules = (function () {
       r,
       c,
       cost: item.cost,
-      sq: toAlgebraic(r, c),
-      notation: `${PIECE_SYMBOLS[pieceType]}${toAlgebraic(r, c)}`,
+      sq: sqStr,
+      notation: `${PIECE_SYMBOLS[pieceType]}${sqStr}`,
     };
     state.pendingActions.push(action);
     evaluateGameStatus(state);
@@ -883,16 +1250,58 @@ window.ChessApp.Rules = (function () {
     return true;
   }
 
-  function formatMoveNotation(move, isCheck, isMate, isKingCapture, isAttritionEnd) {
+  function formatMoveNotation(move, isCheck, isMate, isKingCapture, size = BOARD_SIZE) {
     const sym = PIECE_SYMBOLS[getType(move.piece)] || '';
-    const fromStr = toAlgebraic(move.from.r, move.from.c);
-    const toStr = toAlgebraic(move.to.r, move.to.c);
-    const sep = move.captured ? '×' : '→';
+    const fromStr = toAlgebraic(move.from.r, move.from.c, size);
+    const dest = move.teleportTo || move.to;
+    const toStr = toAlgebraic(dest.r, dest.c, size);
+    const sep = (move.captured || move.bunkerBreak) ? '×' : '→';
     const epTag = move.isEnPassant ? ' e.p.' : '';
     const promoTag = move.promotedTo ? `=${PIECE_SYMBOLS[getType(move.promotedTo)]}` : '';
+    const portalTag = move.teleportTo ? '🌀' : '';
     const mineTag = move.triggeredMine ? '💥' : '';
-    const endTag = isKingCapture ? '★' : (isAttritionEnd ? '☠' : (isMate ? '#' : (isCheck ? '+' : '')));
-    return `${sym}${fromStr}${sep}${toStr}${promoTag}${epTag}${mineTag}${endTag}`;
+    const bunkerTag = move.bunkerBreak ? '🛡💥' : '';
+    const treasureTag = move.collectedTreasure ? '💎' : '';
+    const endTag = isKingCapture ? '★' : (isMate ? '#' : (isCheck ? '+' : ''));
+    return `${sym}${fromStr}${sep}${toStr}${promoTag}${epTag}${portalTag}${mineTag}${bunkerTag}${treasureTag}${endTag}`;
+  }
+
+  // --- 倒戈（戰損達上限） ---------------------------------------------------
+
+  /**
+   * 讓 loserColor 的 1 顆非王棋子倒向對方：戰損分最低者優先，同分由 rng 抽選。
+   * 棋子原地換色；兵若剛好站在新主人的升變底線（會永遠動不了）則改編為騎士。
+   */
+  function applyDefection(board, loserColor, rng = Math.random) {
+    const size = getBoardSize(board);
+    let lowest = Infinity;
+    let pool = [];
+    for (let r = 0; r < size; r++) {
+      for (let c = 0; c < size; c++) {
+        const p = board[r][c];
+        if (!p || p[0] !== loserColor || p[1] === 'K') continue;
+        const v = getPieceLossValue(p);
+        if (v < lowest) {
+          lowest = v;
+          pool = [{ r, c }];
+        } else if (v === lowest) {
+          pool.push({ r, c });
+        }
+      }
+    }
+    if (pool.length === 0) return null;
+
+    const { r, c } = pool[Math.floor(rng() * pool.length)];
+    const from = board[r][c];
+    const newColor = oppositeColor(loserColor);
+    const promoRow = newColor === 'w' ? 0 : size - 1;
+    const newType = from[1] === 'P' && r === promoRow ? 'N' : from[1];
+    board[r][c] = newColor + newType;
+    return { r, c, from, to: newColor + newType };
+  }
+
+  function revertDefection(board, defection) {
+    if (defection) board[defection.r][defection.c] = defection.from;
   }
 
   // --- 正式盤面操作 ---------------------------------------------------------
@@ -944,10 +1353,24 @@ window.ChessApp.Rules = (function () {
       }
     }
 
+    if (move.collectedTreasure) {
+      if (state.economyEnabled) {
+        state.compDice[mover] = (state.compDice[mover] || 0) + 1;
+        compDiceAwarded[mover] += 1;
+      }
+    }
+
     state.totalTimeMs[mover] += safeThinkMs;
     state.enPassantTarget = getNextEnPassantTarget(move);
     const hadAirdrop = preMoveActions.some((a) => a.type === 'airdrop');
-    if (getType(move.piece) === 'P' || move.captured || move.triggeredMine || hadAirdrop) {
+    if (
+      getType(move.piece) === 'P' ||
+      move.captured ||
+      move.triggeredMine ||
+      move.collectedTreasure ||
+      move.bunkerBreak ||
+      hadAirdrop
+    ) {
       state.halfmoveClock = 0;
     } else {
       state.halfmoveClock += 1;
@@ -958,10 +1381,19 @@ window.ChessApp.Rules = (function () {
     state.allowOpeningKingCapture = false;
     state.turn = oppositeColor(mover);
 
+    const isKingCapture = Boolean(move.captured && getType(move.captured) === 'K');
+
+    // 新回合開始：行動方戰損已達上限時，1 顆棋子倒戈
+    let defection = null;
+    const lossLimit = state.warLossLimit || WAR_LOSS_LIMIT;
+    if (!isKingCapture && state.attritionEnabled && (state.warLoss[state.turn] || 0) >= lossLimit) {
+      defection = applyDefection(state.board, state.turn);
+      if (defection) state.halfmoveClock = 0;
+    }
+
     const nextKey = getPositionKey(state.board, state.turn, state.enPassantTarget, state.terrain);
     state.positionHistory.push(nextKey);
 
-    const isKingCapture = Boolean(move.captured && getType(move.captured) === 'K');
     if (isKingCapture) {
       state.inCheck = false;
       state.rescueRequired = false;
@@ -973,8 +1405,8 @@ window.ChessApp.Rules = (function () {
     }
 
     const isMate = state.endReason === 'checkmate';
-    const isAttritionEnd = state.endReason === 'attrition' || state.endReason === 'mutual-attrition';
-    const notation = formatMoveNotation(move, state.inCheck, isMate, isKingCapture, isAttritionEnd);
+    const boardSize = state.boardSize || getBoardSize(state.board);
+    const notation = formatMoveNotation(move, state.inCheck, isMate, isKingCapture, boardSize);
 
     const record = {
       from: { r: move.from.r, c: move.from.c },
@@ -983,11 +1415,18 @@ window.ChessApp.Rules = (function () {
       captured: move.captured || null,
       promotedTo: move.promotedTo || null,
       isEnPassant: Boolean(move.isEnPassant),
-      capturedPos: move.capturedPos ? { r: move.capturedPos.r, c: move.capturedPos.c } : null,
+      capturedPos: move.capturedPos
+        ? { r: move.capturedPos.r, c: move.capturedPos.c }
+        : (move.captured ? { r: move.to.r, c: move.to.c } : null),
+      teleportTo: move.teleportTo ? { r: move.teleportTo.r, c: move.teleportTo.c } : null,
       triggeredMine: Boolean(move.triggeredMine),
+      collectedTreasure: Boolean(move.collectedTreasure),
+      bunkerBreak: Boolean(move.bunkerBreak),
+      bunkerPos: move.bunkerPos ? { r: move.bunkerPos.r, c: move.bunkerPos.c } : null,
       preMoveActions,
       compDiceAwarded,
       warLossAdded,
+      defection,
       prevTurn: mover,
       prevEnPassant,
       prevHalfmoveClock,
@@ -998,7 +1437,6 @@ window.ChessApp.Rules = (function () {
       causedCheck: state.inCheck,
       causedMate: isMate,
       causedKingCapture: isKingCapture,
-      causedAttritionEnd: isAttritionEnd,
     };
     state.history.push(record);
 
@@ -1014,7 +1452,9 @@ window.ChessApp.Rules = (function () {
     }
 
     const record = state.history.pop();
-    // 完整還原棋盤棋子與被引爆的地雷狀態
+    // 倒戈發生在走子之後，須最先還原
+    revertDefection(state.board, record.defection);
+    // 完整還原棋盤棋子與被引爆的地雷／寶藏／碉堡／傳送狀態
     revertMoveFast(state.board, record, state.terrain);
 
     // [M4] 完整回退雙方戰損分數
@@ -1088,11 +1528,13 @@ window.ChessApp.Rules = (function () {
   };
 
   function exportFEN(state) {
+    const size = (state && state.boardSize) || getBoardSize(state && state.board);
+    if (size !== 8) return '';
     const rows = [];
-    for (let r = 0; r < BOARD_SIZE; r++) {
+    for (let r = 0; r < 8; r++) {
       let rowStr = '';
       let empty = 0;
-      for (let c = 0; c < BOARD_SIZE; c++) {
+      for (let c = 0; c < 8; c++) {
         const p = state.board[r][c];
         if (!p) {
           empty++;
@@ -1182,6 +1624,7 @@ window.ChessApp.Rules = (function () {
   }
 
   return {
+    getBoardSize,
     inBounds,
     getColor,
     getType,
@@ -1196,6 +1639,10 @@ window.ChessApp.Rules = (function () {
     getTerrainAt,
     isHill,
     isMine,
+    isTreasure,
+    isBunker,
+    isPortal,
+    findOtherPortal,
     countTerrain,
     isOwnHalfRow,
     getValidAirdropSquares,
@@ -1219,6 +1666,8 @@ window.ChessApp.Rules = (function () {
     undoLastMove,
     applyMoveFast,
     revertMoveFast,
+    applyDefection,
+    revertDefection,
     exportFEN,
     importFEN,
   };

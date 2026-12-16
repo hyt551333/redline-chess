@@ -40,10 +40,45 @@ window.ChessApp.UI = (function () {
     </svg>
   `;
 
+  const TREASURE_SVG = `
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <polygon points="18,14 46,14 56,28 32,54 8,28" fill="#f2b830" stroke="#472d08" stroke-width="2.6" stroke-linejoin="round"/>
+      <polygon points="18,14 32,28 8,28" fill="#ffe794"/>
+      <polygon points="46,14 56,28 32,28" fill="#f7cf54"/>
+      <polygon points="18,14 46,14 32,28" fill="#fff4c4"/>
+      <polygon points="8,28 32,28 32,54" fill="#d99416"/>
+      <polygon points="56,28 32,28 32,54" fill="#b8740c"/>
+      <line x1="8" y1="28" x2="56" y2="28" stroke="#6b440c" stroke-width="1.8" opacity="0.65"/>
+    </svg>
+  `;
+
+  const BUNKER_SVG = `
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <path d="M12,18 H22 V24 H27 V18 H37 V24 H42 V18 H52 V34 C52,45 43,52 32,56 C21,52 12,45 12,34 Z"
+        fill="#4f749c" stroke="#182433" stroke-width="2.6" stroke-linejoin="round"/>
+      <path d="M17,28 H47 V34 C47,42 40,47.5 32,50.5 C24,47.5 17,42 17,34 Z"
+        fill="#7da8d6" opacity="0.82"/>
+      <path d="M32,29 L38,34 L35.5,43 H28.5 L26,34 Z" fill="#1e3045" opacity="0.72"/>
+      <line x1="12" y1="28" x2="52" y2="28" stroke="#c8e4ff" stroke-width="1.8" opacity="0.75"/>
+    </svg>
+  `;
+
+  const PORTAL_SVG = `
+    <svg viewBox="0 0 64 64" aria-hidden="true">
+      <circle cx="32" cy="32" r="24" fill="rgba(54, 24, 98, 0.55)" stroke="#b884ff" stroke-width="2.6"/>
+      <path d="M32,10 A22,22 0 1,1 13,43" fill="none" stroke="#dfc2ff" stroke-width="3" stroke-linecap="round"/>
+      <path d="M32,54 A22,22 0 1,1 51,21" fill="none" stroke="#9656f2" stroke-width="3" stroke-linecap="round"/>
+      <path d="M32,18 A14,14 0 1,1 20,39" fill="none" stroke="#f0e2ff" stroke-width="2.4" stroke-linecap="round"/>
+      <circle cx="32" cy="32" r="6" fill="#e9d4ff" stroke="#7d3ce8" stroke-width="2"/>
+    </svg>
+  `;
+
   // --- 核心應用程式狀態 -----------------------------------------------------
   let variant = 'draft';        // 'draft'（骰子組軍） | 'standard'（標準開局）
   let mode = 'ai-2';            // 'pvp' | 'ai-1' | 'ai-2' | 'ai-3'
   let playerSide = 'w';         // 'w' 或 'b'（自己操作的棋子永遠在下方）
+  let boardSize = Config.BOARD_SIZE;          // 8 | 10 | 12
+  let budgetKey = Config.DICE_DEFAULT_BUDGET; // '18' | '24' | '30'
 
   let state = Rules.createInitialState();
   let selectedSq = null;
@@ -98,11 +133,20 @@ window.ChessApp.UI = (function () {
 
   let lastEvalCp = 0;
   let lastAiStatText = 'AI 上步：-';
+  let lossLimitSetting = Config.WAR_LOSS_LIMIT; // 20／30／40／0（關閉）
+  let terrainSettings = {
+    preset: Config.TERRAIN_DEFAULT_SETTINGS.preset,
+    enabled: Object.assign({}, Config.TERRAIN_DEFAULT_SETTINGS.enabled),
+  };
+  let terrainModalDraft = null;
 
   // --- DOM 元素參考 ---------------------------------------------------------
   const el = {
     variantSelect: document.getElementById('variant-select'),
+    boardSizeSelect: document.getElementById('board-size-select'),
     modeSelect: document.getElementById('mode-select'),
+    budgetSelect: document.getElementById('budget-select'),
+    limitSelect: document.getElementById('limit-select'),
     btnSideW: document.getElementById('btn-side-w'),
     btnSideB: document.getElementById('btn-side-b'),
     btnRules: document.getElementById('btn-rules'),
@@ -161,14 +205,35 @@ window.ChessApp.UI = (function () {
     dockBattleSummary: document.getElementById('dock-battle-summary'),
     btnDockHide: document.getElementById('btn-dock-hide'),
 
-    // 骰子與商店彈窗（M1 調整）
+    // 骰子與商店彈窗（左骰子＋右對局設定整合）
     draftModal: document.getElementById('draft-modal'),
+    draftModalCard: document.getElementById('draft-modal-card'),
     draftSidePill: document.getElementById('draft-side-pill'),
     draftModalTitle: document.getElementById('draft-modal-title'),
     btnSwitchStandard: document.getElementById('btn-switch-standard'),
+    btnDraftSetupToggle: document.getElementById('btn-draft-setup-toggle'),
+    draftSetupToggleArrow: document.getElementById('draft-setup-toggle-arrow'),
+    draftSetupPane: document.getElementById('draft-setup-pane'),
+    dVariantSelect: document.getElementById('d-variant-select'),
+    dBoardSizeSelect: document.getElementById('d-board-size-select'),
+    dModeSelect: document.getElementById('d-mode-select'),
+    btnDSideW: document.getElementById('btn-d-side-w'),
+    btnDSideB: document.getElementById('btn-d-side-b'),
+    dBudgetSelect: document.getElementById('d-budget-select'),
+    dLimitSelect: document.getElementById('d-limit-select'),
+    dTerrainPresetGroup: document.getElementById('d-terrain-preset-group'),
+    dTerrainToggleList: document.getElementById('d-terrain-toggle-list'),
+    dTerrainPreview: document.getElementById('d-terrain-preview'),
     draftOppPublicBar: document.getElementById('draft-opp-public-bar'),
+    diceRuleCopy: document.getElementById('dice-rule-copy'),
     diceRiskTag: document.getElementById('dice-risk-tag'),
+    diceMeterWrap: document.getElementById('dice-meter-wrap'),
     diceMeterFill: document.getElementById('dice-meter-fill'),
+    diceMarkLock: document.getElementById('dice-mark-lock'),
+    diceMarkSafe: document.getElementById('dice-mark-safe'),
+    diceLblLock: document.getElementById('dice-lbl-lock'),
+    diceLblSafe: document.getElementById('dice-lbl-safe'),
+    diceLblMax: document.getElementById('dice-lbl-max'),
     diceBustBanner: document.getElementById('dice-bust-banner'),
     draftDiceArena: document.getElementById('draft-dice-arena'),
     draftDiceCaption: document.getElementById('draft-dice-caption'),
@@ -257,6 +322,17 @@ window.ChessApp.UI = (function () {
     rulesModal: document.getElementById('rules-modal'),
     rulesClose: document.getElementById('rules-close'),
 
+    // 地形自訂設定彈窗
+    btnTerrain: document.getElementById('btn-terrain'),
+    btnMTerrain: document.getElementById('btn-m-terrain'),
+    terrainModal: document.getElementById('terrain-modal'),
+    terrainModalClose: document.getElementById('terrain-modal-close'),
+    terrainPresetGroup: document.getElementById('terrain-preset-group'),
+    terrainToggleList: document.getElementById('terrain-toggle-list'),
+    terrainPreviewSummary: document.getElementById('terrain-preview-summary'),
+    btnTerrainCancel: document.getElementById('btn-terrain-cancel'),
+    btnTerrainApply: document.getElementById('btn-terrain-apply'),
+
     // [v6 手機單手直向版面元素]
     btnMobileMenu: document.getElementById('btn-mobile-menu'),
     btnLeftSheetClose: document.getElementById('btn-left-sheet-close'),
@@ -305,7 +381,10 @@ window.ChessApp.UI = (function () {
     mobileMenuModal: document.getElementById('mobile-menu-modal'),
     mobileMenuClose: document.getElementById('mobile-menu-close'),
     mVariantSelect: document.getElementById('m-variant-select'),
+    mBoardSizeSelect: document.getElementById('m-board-size-select'),
     mModeSelect: document.getElementById('m-mode-select'),
+    mBudgetSelect: document.getElementById('m-budget-select'),
+    mLimitSelect: document.getElementById('m-limit-select'),
     btnMSideW: document.getElementById('btn-m-side-w'),
     btnMSideB: document.getElementById('btn-m-side-b'),
     btnMRules: document.getElementById('btn-m-rules'),
@@ -318,6 +397,33 @@ window.ChessApp.UI = (function () {
   function isAiMode() { return mode.startsWith('ai-'); }
   function getAiLevel() { return isAiMode() ? (parseInt(mode.split('-')[1], 10) || 2) : 0; }
   function isInDraft() { return draft.phase !== 'idle'; }
+  function getActiveBudget() {
+    return (Config.DICE_BUDGET_PRESETS && Config.DICE_BUDGET_PRESETS[budgetKey])
+      || (Config.DICE_BUDGET_PRESETS && Config.DICE_BUDGET_PRESETS['18'])
+      || { key: '18', label: '18 分（爆牌鎖 10）', maxTotal: Config.DICE_MAX_TOTAL, bustLock: Config.DICE_BUST_LOCK };
+  }
+  function getHalfRangeLabel(color, size = boardSize) {
+    const half = size / 2;
+    return color === 'w' ? `白 1–${half} 列` : `黑 ${half + 1}–${size} 列`;
+  }
+  function applyBoardDimensionCss(size) {
+    document.documentElement.style.setProperty('--board-dim', String(size || Config.BOARD_SIZE));
+  }
+  function canShowDraftSetup() {
+    if (draft.phase !== 'roll' || draft.rolls.length > 0 || draft.isRollingAnim) return false;
+    if (!isAiMode() && draft.completed.w) return false;
+    return true;
+  }
+  function lossOptions() {
+    return { attritionEnabled: lossLimitSetting > 0, warLossLimit: lossLimitSetting || Config.WAR_LOSS_LIMIT };
+  }
+  function isDangerLoss(loss, limit) { return loss >= limit - Config.WAR_LOSS_DANGER_REMAIN; }
+  function isWarnLoss(loss, limit) { return loss >= limit - Config.WAR_LOSS_WARN_REMAIN; }
+  function battleRuleText() {
+    return state.attritionEnabled
+      ? `勝利條件：吃王或將死。戰損達 ${state.warLossLimit} 分的一方，每回合開始有 1 顆棋子倒戈`
+      : '勝利條件：吃王或將死（戰損倒戈已關閉）';
+  }
   function isMobileViewport() { return window.innerWidth <= 900; }
 
   function closeMobileSheet() {
@@ -368,17 +474,73 @@ window.ChessApp.UI = (function () {
   }
 
   function syncMobileMenuControls() {
+    const isDraft = variant === 'draft';
+    const isEightByEight = boardSize === 8;
+    const presetInfo = Config.TERRAIN_PRESETS[terrainSettings.preset] || Config.TERRAIN_PRESETS.standard;
+    const terrainCounts = Draft.resolveTerrainCounts(terrainSettings);
+    const terrainSummary = formatTerrainCountsText(terrainCounts);
+
+    el.variantSelect.value = variant;
     el.mVariantSelect.value = variant;
+    el.dVariantSelect.value = variant;
+
+    el.boardSizeSelect.value = String(boardSize);
+    el.mBoardSizeSelect.value = String(boardSize);
+    el.dBoardSizeSelect.value = String(boardSize);
+    el.boardSizeSelect.disabled = !isDraft;
+    el.mBoardSizeSelect.disabled = !isDraft;
+    el.dBoardSizeSelect.disabled = !isDraft;
+
+    el.modeSelect.value = mode;
     el.mModeSelect.value = mode;
+    el.dModeSelect.value = mode;
+
+    el.budgetSelect.value = String(budgetKey);
+    el.mBudgetSelect.value = String(budgetKey);
+    el.dBudgetSelect.value = String(budgetKey);
+    el.budgetSelect.disabled = !isDraft;
+    el.mBudgetSelect.disabled = !isDraft;
+    el.dBudgetSelect.disabled = !isDraft;
+
+    el.limitSelect.value = String(lossLimitSetting);
+    el.mLimitSelect.value = String(lossLimitSetting);
+    el.dLimitSelect.value = String(lossLimitSetting);
+    el.mLimitSelect.disabled = !isDraft;
+    el.limitSelect.disabled = !isDraft;
+    el.dLimitSelect.disabled = !isDraft;
+
+    el.btnTerrain.disabled = !isDraft;
+    el.btnTerrain.title = isDraft
+      ? `地形設定：${presetInfo.label}（${terrainSummary}）`
+      : '標準開局不生成特殊地形';
+    el.btnMTerrain.disabled = !isDraft;
+    el.btnMTerrain.textContent = isDraft
+      ? `🗺 地形設定（${presetInfo.label}）`
+      : '🗺 地形設定（標準開局停用）';
+
+    el.btnSnapshot.disabled = !isEightByEight;
+    el.btnMSnapshot.disabled = !isEightByEight;
+    const snapTitle = isEightByEight
+      ? '匯出 / 匯入盤面快照（FEN 與瀏覽器存檔）'
+      : '盤面快照僅支援 8×8 棋盤';
+    el.btnSnapshot.title = snapTitle;
+    el.btnMSnapshot.title = snapTitle;
+
+    el.btnSideW.classList.toggle('active', playerSide === 'w');
+    el.btnSideB.classList.toggle('active', playerSide === 'b');
     el.btnMSideW.classList.toggle('active', playerSide === 'w');
     el.btnMSideB.classList.toggle('active', playerSide === 'b');
+    el.btnDSideW.classList.toggle('active', playerSide === 'w');
+    el.btnDSideB.classList.toggle('active', playerSide === 'b');
     const lockSideInPvpDraft = isInDraft() && !isAiMode();
     el.btnMSideW.disabled = lockSideInPvpDraft;
     el.btnMSideB.disabled = lockSideInPvpDraft;
+    el.btnDSideW.disabled = lockSideInPvpDraft;
+    el.btnDSideB.disabled = lockSideInPvpDraft;
   }
 
   /**
-   * [M5 介面統合] 統一計算當前盤面靜態評分（完整納入戰損 20 壓力、地形與公開經濟）
+   * [M5 介面統合] 統一計算當前盤面靜態評分（完整納入戰損壓力、地形與公開經濟）
    */
   function evaluateCurrentStateCp() {
     const usePST = !isAiMode() || getAiLevel() >= 2;
@@ -675,6 +837,9 @@ window.ChessApp.UI = (function () {
       if (activeMoveAnim.timerId !== null) {
         clearTimeout(activeMoveAnim.timerId);
       }
+      if (activeMoveAnim.recoilTimerId) {
+        clearTimeout(activeMoveAnim.recoilTimerId);
+      }
       if (activeMoveAnim.flyEl && activeMoveAnim.flyEl.parentNode) {
         activeMoveAnim.flyEl.parentNode.removeChild(activeMoveAnim.flyEl);
       }
@@ -691,19 +856,52 @@ window.ChessApp.UI = (function () {
     const isCap = Boolean(record.captured);
     if (state.gameOver) {
       if (record.triggeredMine) AudioFX.playMineExplode();
+      if (record.bunkerBreak) AudioFX.playBunkerBreak();
+      if (record.teleportTo) AudioFX.playTeleport();
+      if (record.collectedTreasure) AudioFX.playTreasure();
       AudioFX.playGameOver(state.winner === null, isCap);
+    } else if (record.bunkerBreak) {
+      AudioFX.playBunkerBreak();
+      if (record.causedCheck) AudioFX.playCheck(false);
     } else if (record.triggeredMine) {
       AudioFX.playMineExplode();
       if (record.causedCheck) AudioFX.playCheck(false);
+    } else if (record.teleportTo) {
+      AudioFX.playTeleport();
+      if (record.causedCheck) AudioFX.playCheck(isCap);
+      else if (record.promotedTo) AudioFX.playPromote(isCap);
+      else if (isCap) AudioFX.playCapture();
     } else if (record.causedCheck) {
       AudioFX.playCheck(isCap);
+      if (record.collectedTreasure) AudioFX.playTreasure();
     } else if (record.promotedTo) {
       AudioFX.playPromote(isCap);
+      if (record.collectedTreasure) AudioFX.playTreasure();
     } else if (isCap) {
       AudioFX.playCapture();
+      if (record.collectedTreasure) AudioFX.playTreasure();
     } else {
       AudioFX.playMove();
+      if (record.collectedTreasure) AudioFX.playTreasure();
     }
+  }
+
+  function triggerPortalWarpFlash(r, c) {
+    const sqEl = el.chessBoard.querySelector(`.square[data-r="${r}"][data-c="${c}"]`);
+    if (!sqEl) return;
+    sqEl.classList.add('portal-warp-flash');
+    setTimeout(() => {
+      if (sqEl && sqEl.isConnected) sqEl.classList.remove('portal-warp-flash');
+    }, 340);
+  }
+
+  function triggerBunkerBreakFlash(r, c) {
+    const sqEl = el.chessBoard.querySelector(`.square[data-r="${r}"][data-c="${c}"]`);
+    if (!sqEl) return;
+    sqEl.classList.add('bunker-break-flash');
+    setTimeout(() => {
+      if (sqEl && sqEl.isConnected) sqEl.classList.remove('bunker-break-flash');
+    }, 320);
   }
 
   function triggerMineBlastFlash(r, c) {
@@ -715,10 +913,101 @@ window.ChessApp.UI = (function () {
     }, 280);
   }
 
+  function triggerTreasurePickupFlash(r, c) {
+    const sqEl = el.chessBoard.querySelector(`.square[data-r="${r}"][data-c="${c}"]`);
+    if (!sqEl) return;
+    sqEl.classList.add('treasure-pickup-flash');
+    setTimeout(() => {
+      if (sqEl && sqEl.isConnected) sqEl.classList.remove('treasure-pickup-flash');
+    }, 320);
+  }
+
   function startPieceMoveAnimation(record) {
     const layer = ensureBoardAnimLayer();
     const fromSqEl = el.chessBoard.querySelector(`.square[data-r="${record.from.r}"][data-c="${record.from.c}"]`);
     const toSqEl = el.chessBoard.querySelector(`.square[data-r="${record.to.r}"][data-c="${record.to.c}"]`);
+
+    if (record.bunkerBreak) {
+      const bPos = record.bunkerPos || record.to;
+      const bunkerSqEl = el.chessBoard.querySelector(`.square[data-r="${bPos.r}"][data-c="${bPos.c}"]`);
+
+      const finishBunkerRecoil = () => {
+        if (activeMoveAnim && activeMoveAnim.flyEl && activeMoveAnim.flyEl.parentNode) {
+          activeMoveAnim.flyEl.parentNode.removeChild(activeMoveAnim.flyEl);
+        }
+        const alreadyImpacted = Boolean(activeMoveAnim && activeMoveAnim.bunkerImpacted);
+        activeMoveAnim = null;
+        if (!alreadyImpacted) {
+          playLandingSoundForRecord(record);
+        }
+        landedSquareKey = `${record.from.r},${record.from.c}`;
+        landedClearTimerId = setTimeout(() => {
+          landedSquareKey = null;
+          landedClearTimerId = null;
+        }, 120);
+        renderBoard();
+        if (!alreadyImpacted) {
+          triggerBunkerBreakFlash(bPos.r, bPos.c);
+        }
+        resetTurnTimer();
+        maybeScheduleAiMove();
+      };
+
+      if (!layer || !fromSqEl || !bunkerSqEl) {
+        finishBunkerRecoil();
+        return;
+      }
+
+      const layerRect = layer.getBoundingClientRect();
+      const fromRect = fromSqEl.getBoundingClientRect();
+      const targetRect = bunkerSqEl.getBoundingClientRect();
+      if (fromRect.width <= 0 || targetRect.width <= 0) {
+        finishBunkerRecoil();
+        return;
+      }
+
+      const startX = fromRect.left - layerRect.left;
+      const startY = fromRect.top - layerRect.top;
+      const hitX = startX + (targetRect.left - layerRect.left - startX) * 0.72;
+      const hitY = startY + (targetRect.top - layerRect.top - startY) * 0.72;
+
+      const pColor = Rules.getColor(record.piece);
+      const pType = Rules.getType(record.piece);
+
+      const flyEl = document.createElement('div');
+      flyEl.className = 'flying-piece';
+      flyEl.style.width = `${fromRect.width}px`;
+      flyEl.style.height = `${fromRect.height}px`;
+      flyEl.style.transform = `translate3d(${startX}px, ${startY}px, 0)`;
+
+      const inner = document.createElement('span');
+      inner.className = `flying-piece-inner piece ${pColor === 'w' ? 'white' : 'black'}`;
+      inner.textContent = Config.PIECE_SYMBOLS[pType];
+      flyEl.appendChild(inner);
+
+      layer.appendChild(flyEl);
+      void flyEl.offsetWidth;
+
+      flyEl.classList.add('is-bunker-lunge');
+      flyEl.style.transform = `translate3d(${hitX}px, ${hitY}px, 0)`;
+
+      activeMoveAnim.flyEl = flyEl;
+      activeMoveAnim.bunkerImpacted = false;
+      activeMoveAnim.timerId = setTimeout(() => {
+        if (!activeMoveAnim) return;
+        activeMoveAnim.bunkerImpacted = true;
+        playLandingSoundForRecord(record);
+        renderBoard();
+        triggerBunkerBreakFlash(bPos.r, bPos.c);
+
+        flyEl.classList.remove('is-bunker-lunge');
+        flyEl.classList.add('is-bunker-recoil');
+        flyEl.style.transform = `translate3d(${startX}px, ${startY}px, 0)`;
+
+        activeMoveAnim.recoilTimerId = setTimeout(finishBunkerRecoil, 115);
+      }, 95);
+      return;
+    }
 
     const completeLanding = () => {
       if (activeMoveAnim && activeMoveAnim.flyEl && activeMoveAnim.flyEl.parentNode) {
@@ -726,11 +1015,12 @@ window.ChessApp.UI = (function () {
       }
       activeMoveAnim = null;
 
-      // 落地瞬間同步觸發對應的木盤音效
+      // 落地瞬間同步觸發對應的木盤／傳送門音效
       playLandingSoundForRecord(record);
 
+      const dest = record.teleportTo || record.to;
       if (!record.triggeredMine) {
-        landedSquareKey = `${record.to.r},${record.to.c}`;
+        landedSquareKey = `${dest.r},${dest.c}`;
         landedClearTimerId = setTimeout(() => {
           landedSquareKey = null;
           landedClearTimerId = null;
@@ -740,6 +1030,11 @@ window.ChessApp.UI = (function () {
       renderBoard();
       if (record.triggeredMine) {
         triggerMineBlastFlash(record.to.r, record.to.c);
+      } else if (record.teleportTo) {
+        triggerPortalWarpFlash(record.to.r, record.to.c);
+        triggerPortalWarpFlash(record.teleportTo.r, record.teleportTo.c);
+      } else if (record.collectedTreasure) {
+        triggerTreasurePickupFlash(record.to.r, record.to.c);
       }
       resetTurnTimer();
       maybeScheduleAiMove();
@@ -804,6 +1099,7 @@ window.ChessApp.UI = (function () {
     cancelPieceAnimation();
     closeMobileSheet();
     closeMobileMenuModal();
+    closeTerrainModal();
     closePromotionModal();
     clearSelection();
     clearAirdropMode();
@@ -812,8 +1108,10 @@ window.ChessApp.UI = (function () {
     lastAiStatText = 'AI 上步：-';
 
     if (variant === 'standard') {
+      boardSize = 8;
+      applyBoardDimensionCss(8);
       draft.phase = 'idle';
-      draft.terrain = Rules.createEmptyTerrain();
+      draft.terrain = Rules.createEmptyTerrain(8);
       draft.completed = { w: null, b: null };
       draft.battleSummaryVisible = false;
       el.draftModal.classList.add('hidden');
@@ -826,9 +1124,10 @@ window.ChessApp.UI = (function () {
       return;
     }
 
-    // [M2] 進入骰子組軍變體：開局佈陣前即生成全盤分散的 2 山丘 + 2 地雷
-    draft.terrain = Draft.generateScatteredTerrain();
-    state = Rules.createStateFromBoard(Rules.createEmptyBoard(), 'w', null, 0, 1, draft.terrain);
+    // [M2] 進入骰子組軍變體：依目前尺寸與自訂地形設定生成中立地形
+    applyBoardDimensionCss(boardSize);
+    draft.terrain = Draft.generateScatteredTerrain(Object.assign({}, terrainSettings, { boardSize }));
+    state = Rules.createStateFromBoard(Rules.createEmptyBoard(boardSize), 'w', null, 0, 1, draft.terrain);
     // 清空結束判定（空盤面純粹作為組軍背景）
     state.gameOver = false;
     state.winner = null;
@@ -842,7 +1141,7 @@ window.ChessApp.UI = (function () {
     //   - PvE 執黑：白方(AI)天然先組軍並公開白方點數，再輪到黑方玩家搖骰組軍
     //   - PvE 執白：白方玩家先組軍，完成後黑方(AI)組軍並即時公開雙方點數
     if (isAiMode() && playerSide === 'b') {
-      draft.completed.w = Draft.buildAiFullDraft('w', getAiLevel(), draft.terrain);
+      draft.completed.w = Draft.buildAiFullDraft('w', getAiLevel(), draft.terrain, null, getActiveBudget());
       beginDraftForColor('b');
       return;
     }
@@ -863,7 +1162,7 @@ window.ChessApp.UI = (function () {
     draft.cart = { P: 0, N: 0, B: 0, R: 0, Q: 0 };
     draft.hand = { K: 1, Q: 0, R: 0, B: 0, N: 0, P: 0 };
     draft.selectedPlaceType = 'K';
-    draft.workingBoard = Rules.createEmptyBoard();
+    draft.workingBoard = Rules.createEmptyBoard(boardSize);
 
     el.curtainModal.classList.add('hidden');
     el.draftModal.classList.remove('hidden');
@@ -901,17 +1200,18 @@ window.ChessApp.UI = (function () {
       draft.rawTotal += realVal;
       draft.isRollingAnim = false;
 
-      if (draft.rawTotal > Config.DICE_MAX_TOTAL) {
+      const { maxTotal, bustLock } = getActiveBudget();
+      if (draft.rawTotal > maxTotal) {
         draft.busted = true;
-        draft.totalPts = Config.DICE_BUST_LOCK;
+        draft.totalPts = bustLock;
         draft.phase = 'shop';
         die.slot.classList.add('is-bust');
-        el.draftDiceCaption.textContent = `擲出 ${realVal} 點 → 累計 ${draft.rawTotal} 分爆牌鎖定 ${Config.DICE_BUST_LOCK} 分！`;
+        el.draftDiceCaption.textContent = `擲出 ${realVal} 點 → 累計 ${draft.rawTotal} 分爆牌鎖定 ${bustLock} 分！`;
         AudioFX.playBust();
-      } else if (draft.rawTotal === Config.DICE_MAX_TOTAL) {
-        draft.totalPts = Config.DICE_MAX_TOTAL;
+      } else if (draft.rawTotal === maxTotal) {
+        draft.totalPts = maxTotal;
         draft.phase = 'shop';
-        el.draftDiceCaption.textContent = `擲出 ${realVal} 點 → 完美 18 分！`;
+        el.draftDiceCaption.textContent = `擲出 ${realVal} 點 → 完美 ${maxTotal} 分！`;
         AudioFX.playPromote();
       } else {
         draft.totalPts = draft.rawTotal;
@@ -974,7 +1274,7 @@ window.ChessApp.UI = (function () {
       N: draft.cart.N || 0,
       P: draft.cart.P || 0,
     };
-    draft.workingBoard = Rules.createEmptyBoard();
+    draft.workingBoard = Rules.createEmptyBoard(boardSize);
     draft.selectedPlaceType = 'K';
   }
 
@@ -1007,7 +1307,7 @@ window.ChessApp.UI = (function () {
 
   function returnToShopFromPlacement() {
     if (draft.phase !== 'place') return;
-    draft.workingBoard = Rules.createEmptyBoard();
+    draft.workingBoard = Rules.createEmptyBoard(boardSize);
     draft.phase = 'shop';
     el.draftModal.classList.remove('hidden');
     AudioFX.playMove();
@@ -1043,7 +1343,7 @@ window.ChessApp.UI = (function () {
    */
   function handlePlacementSquareClick(r, c) {
     if (draft.phase !== 'place') return;
-    if (!Draft.isOwnHalfRow(r, draft.activeColor)) return;
+    if (!Draft.isOwnHalfRow(r, draft.activeColor, boardSize)) return;
     // [M2] 不可將棋子擺放在山丘或地雷格上
     if (draft.terrain && draft.terrain[r][c]) return;
 
@@ -1102,7 +1402,7 @@ window.ChessApp.UI = (function () {
       const aiColor = Rules.oppositeColor(finishedColor);
       if (!draft.completed[aiColor]) {
         const oppPublicPts = draft.completed[finishedColor] ? draft.completed[finishedColor].total : null;
-        draft.completed[aiColor] = Draft.buildAiFullDraft(aiColor, getAiLevel(), draft.terrain, oppPublicPts);
+        draft.completed[aiColor] = Draft.buildAiFullDraft(aiColor, getAiLevel(), draft.terrain, oppPublicPts, getActiveBudget());
       }
       finalizeDraftAndStartBattle();
       return;
@@ -1111,7 +1411,7 @@ window.ChessApp.UI = (function () {
     // PvP 雙人本機盲擺流程
     if (finishedColor === 'w') {
       draft.phase = 'curtain';
-      draft.workingBoard = Rules.createEmptyBoard();
+      draft.workingBoard = Rules.createEmptyBoard(boardSize);
       el.curtainTitle.textContent = '白方已完成盲擺佈陣';
       el.curtainDesc.textContent =
         '白方陣型已暫時隱藏。請將操作權交給黑方玩家，確認白方已移開視線後點擊下方按鈕開始黑方搖骰組軍。';
@@ -1139,8 +1439,7 @@ window.ChessApp.UI = (function () {
     const db = draft.completed.b;
     state = Rules.createStateFromBoard(mergedBoard, 'w', null, 0, 1, draft.terrain, {
       economyEnabled: true,
-      attritionEnabled: true,
-      warLossLimit: Config.WAR_LOSS_LIMIT,
+      ...lossOptions(),
       wallet: {
         w: dw.leftover || 0,
         b: db.leftover || 0,
@@ -1157,7 +1456,7 @@ window.ChessApp.UI = (function () {
       },
     });
     clearAirdropMode();
-    setMidFeedback('雙勝利條件：吃掉敵王 OR 使對方累計戰損達 20 分即獲勝！移子前可擲補償骰或空降增援');
+    setMidFeedback(`${battleRuleText()}。移子前可擲補償骰或空降增援`);
     lastEvalCp = evaluateCurrentStateCp();
     if (isAiMode()) {
       const aiColor = Rules.oppositeColor(playerSide);
@@ -1314,8 +1613,8 @@ window.ChessApp.UI = (function () {
     clearSelection();
     airdropType = type;
     AudioFX.playBuy();
-    const halfText = state.turn === 'w' ? '白方 1–4 列' : '黑方 5–8 列';
-    setMidFeedback(`🪂 請點選${halfText}亮綠空格空降【${item.label}】(-${item.cost} 分)，不可壓在山丘／地雷／棋子上`, 'highlight');
+    const halfText = getHalfRangeLabel(state.turn, state.boardSize || boardSize);
+    setMidFeedback(`🪂 請點選${halfText}亮綠空格空降【${item.label}】(-${item.cost} 分)，不可壓在特殊地形／棋子上`, 'highlight');
     // 手機版選好空降棋種後自動收起行動分頁，讓玩家直接點擊棋盤空降
     if (isMobileViewport() && activeMobileSheet === 'action') {
       closeMobileSheet();
@@ -1328,11 +1627,19 @@ window.ChessApp.UI = (function () {
     if (!airdropType || !isHumanTurn() || state.gameOver || !state.economyEnabled) return;
     const color = state.turn;
     if (!Rules.isValidAirdropSquare(state.board, r, c, color, state.terrain)) {
-      if (!Rules.isOwnHalfRow(r, color)) {
-        const halfLabel = color === 'w' ? '白方 1–4 列' : '黑方 5–8 列';
+      const curSize = state.boardSize || boardSize;
+      if (!Rules.isOwnHalfRow(r, color, curSize)) {
+        const halfLabel = getHalfRangeLabel(color, curSize);
         setMidFeedback(`⛔ 不可越線！新棋僅能空降在己方半場（${halfLabel}）空格`, 'alert');
       } else if (state.terrain && state.terrain[r][c]) {
-        const tName = state.terrain[r][c] === Config.TERRAIN_HILL ? '山丘' : '地雷';
+        const tVal = state.terrain[r][c];
+        const tName = tVal === Config.TERRAIN_HILL
+          ? '山丘'
+          : (tVal === Config.TERRAIN_TREASURE
+              ? '寶藏'
+              : (tVal === Config.TERRAIN_BUNKER
+                  ? '碉堡'
+                  : (tVal === Config.TERRAIN_PORTAL ? '傳送門' : '地雷')));
         setMidFeedback(`⛔ 該格為【${tName}】，不可空降棋子，請另選空格`, 'alert');
       } else if (state.board[r][c]) {
         setMidFeedback('⛔ 該格已有棋子，請選擇己方半場空格', 'alert');
@@ -1380,28 +1687,48 @@ window.ChessApp.UI = (function () {
       if (record.warLossAdded.b > 0) lossNotes.push(`黑方戰損 +${record.warLossAdded.b}（${state.warLoss.b}/${limit}）`);
       if (lossNotes.length > 0) fbParts.push(`⚔ ${lossNotes.join('、')}`);
     }
+    const curSize = state.boardSize || boardSize;
+    if (record.bunkerBreak) {
+      const bPos = record.bunkerPos || record.to;
+      const bSq = Rules.toAlgebraic(bPos.r, bPos.c, curSize);
+      fbParts.push(`🛡💥 擊碎 ${bSq} 碉堡！攻擊方退回原格，守方存活`);
+    }
+    if (record.teleportTo) {
+      const entrySq = Rules.toAlgebraic(record.to.r, record.to.c, curSize);
+      const exitSq = Rules.toAlgebraic(record.teleportTo.r, record.teleportTo.c, curSize);
+      fbParts.push(`🌀 經 ${entrySq} 傳送至 ${exitSq}`);
+    }
+    if (record.collectedTreasure) {
+      fbParts.push('💎 拾取寶藏，獲得 +1 補償骰');
+    }
     if (state.economyEnabled && record.compDiceAwarded) {
+      const treasureSelfW = record.collectedTreasure && record.prevTurn === 'w' ? 1 : 0;
+      const treasureSelfB = record.collectedTreasure && record.prevTurn === 'b' ? 1 : 0;
+      const lossDiceW = Math.max(0, (record.compDiceAwarded.w || 0) - treasureSelfW);
+      const lossDiceB = Math.max(0, (record.compDiceAwarded.b || 0) - treasureSelfB);
       const diceNotes = [];
-      if (record.compDiceAwarded.w > 0) diceNotes.push(`白方 +${record.compDiceAwarded.w} 補償骰`);
-      if (record.compDiceAwarded.b > 0) diceNotes.push(`黑方 +${record.compDiceAwarded.b} 補償骰`);
+      if (lossDiceW > 0) diceNotes.push(`白方 +${lossDiceW} 補償骰`);
+      if (lossDiceB > 0) diceNotes.push(`黑方 +${lossDiceB} 補償骰`);
       if (diceNotes.length > 0) fbParts.push(`🎲 ${diceNotes.join('、')}`);
     }
 
-    if (state.endReason === 'attrition') {
-      const winName = state.winner === 'w' ? '白方' : '黑方';
-      const loseColor = Rules.oppositeColor(state.winner);
-      const loseName = loseColor === 'w' ? '白方' : '黑方';
-      setMidFeedback(`☠ ${winName}殲滅勝！${loseName}戰損已達 ${state.warLoss[loseColor]} / ${limit}`, 'alert');
-    } else if (state.endReason === 'mutual-attrition') {
-      setMidFeedback(`☠ 雙方同歸於盡！白黑戰損皆達 ${limit} 分和局`, 'alert');
-    } else if (state.endReason === 'king-captured') {
+    const defection = record.defection;
+    if (defection) {
+      const loser = defection.from[0] === 'w' ? '白方' : '黑方';
+      const gainer = defection.to[0] === 'w' ? '白方' : '黑方';
+      const sq = Rules.toAlgebraic(defection.r, defection.c, curSize);
+      const upgraded = defection.from[1] !== defection.to[1] ? `（底線改編為${Config.PIECE_LABELS[defection.to[1]]}）` : '';
+      fbParts.push(`🗡 ${loser}${Config.PIECE_LABELS[defection.from[1]]} ${sq} 倒戈 → ${gainer}${upgraded}`);
+      fbType = 'alert';
+    }
+
+    if (state.endReason === 'king-captured') {
       const winName = state.winner === 'w' ? '白方' : '黑方';
       setMidFeedback(`👑 ${winName}吃掉敵王直接獲勝！`, 'highlight');
     } else if (fbParts.length > 0) {
       if (
         state.attritionEnabled &&
-        ((state.warLoss.w || 0) >= Config.WAR_LOSS_DANGER_THRESHOLD ||
-          (state.warLoss.b || 0) >= Config.WAR_LOSS_DANGER_THRESHOLD)
+        (isDangerLoss(state.warLoss.w || 0, limit) || isDangerLoss(state.warLoss.b || 0, limit))
       ) {
         fbType = 'alert';
       }
@@ -1416,6 +1743,7 @@ window.ChessApp.UI = (function () {
 
     // 先標記進行中的滑動／跳躍動畫，renderAll() 會暫時隱藏落地格新棋並保留被吃棋子／地雷至落地瞬間
     activeMoveAnim = { record, timerId: null, flyEl: null };
+    if (record.defection) AudioFX.playBust();
     resetTurnTimer();
     renderAll();
     startPieceMoveAnimation(record);
@@ -1452,12 +1780,13 @@ window.ChessApp.UI = (function () {
         return;
       }
 
+      const timeLimitMs = AI.getTimeLimitForSize(state.boardSize || boardSize);
       const result = AI.computeBestMove(
         state.board,
         state.turn,
         state.enPassantTarget,
         level,
-        AI.DEFAULT_TIME_LIMIT_MS,
+        timeLimitMs,
         state.terrain,
         state.allowOpeningKingCapture,
         {
@@ -1481,7 +1810,7 @@ window.ChessApp.UI = (function () {
       if (result.intentTag && result.intentTag !== preEco.decisionTag) tagParts.push(result.intentTag);
       const tagStr = tagParts.length > 0 ? ` [${tagParts.join('·')}]` : '';
       const ecoPrefix = ecoNotes.length > 0 ? `${ecoNotes.join(' ')}｜` : '';
-      const limitTag = result.timedOut ? ' (3s保護)' : '';
+      const limitTag = result.timedOut ? ` (${Math.round(timeLimitMs / 1000)}s保護)` : '';
       lastAiStatText = `${ecoPrefix}${result.elapsedMs}ms · d${result.reachedDepth}${tagStr}${limitTag}`;
 
       if (ecoNotes.length > 0 || preEco.decisionTag) {
@@ -1586,19 +1915,86 @@ window.ChessApp.UI = (function () {
 
   // --- 頂部控制按鈕 ---------------------------------------------------------
 
+  /**
+   * 開局未擲出第 1 顆骰子前，於右側對局設定區調整選項時即時重繪背景棋盤、地形與先手 AI 點數（不關閉開局彈窗）
+   */
+  function refreshPreRollPreview() {
+    applyBoardDimensionCss(boardSize);
+    draft.terrain = Draft.generateScatteredTerrain(Object.assign({}, terrainSettings, { boardSize }));
+    draft.workingBoard = Rules.createEmptyBoard(boardSize);
+    state = Rules.createStateFromBoard(Rules.createEmptyBoard(boardSize), 'w', null, 0, 1, draft.terrain);
+    state.gameOver = false;
+    state.winner = null;
+    state.endReason = null;
+
+    if (isAiMode() && playerSide === 'b') {
+      draft.completed = {
+        w: Draft.buildAiFullDraft('w', getAiLevel(), draft.terrain, null, getActiveBudget()),
+        b: null,
+      };
+      draft.activeColor = 'b';
+    } else {
+      draft.completed = { w: null, b: null };
+      draft.activeColor = isAiMode() ? playerSide : 'w';
+    }
+    renderAll();
+    requestAnimationFrame(updateBoardSize);
+  }
+
   function handleVariantChange(newVariant) {
     variant = newVariant;
-    el.variantSelect.value = newVariant;
-    el.mVariantSelect.value = newVariant;
+    if (variant === 'standard') {
+      boardSize = 8;
+    }
     startNewMatch();
   }
 
-  function handleModeChange(newMode) {
+  function handleBoardSizeChange(value, fromPreRollSetup = false) {
+    const parsed = parseInt(value, 10);
+    if (!Config.BOARD_SIZE_OPTIONS.includes(parsed)) return;
+    if (variant !== 'draft') {
+      boardSize = 8;
+      syncMobileMenuControls();
+      return;
+    }
+    boardSize = parsed;
+    if (fromPreRollSetup && canShowDraftSetup()) {
+      refreshPreRollPreview();
+      return;
+    }
+    startNewMatch();
+  }
+
+  function handleBudgetChange(value, fromPreRollSetup = false) {
+    const key = String(value);
+    if (!Config.DICE_BUDGET_PRESETS || !Config.DICE_BUDGET_PRESETS[key]) return;
+    budgetKey = key;
+    if (fromPreRollSetup && canShowDraftSetup()) {
+      refreshPreRollPreview();
+      return;
+    }
+    startNewMatch();
+  }
+
+  /** 切換戰損上限會重開一局（開局未擲骰前直接就地套用） */
+  function handleLimitChange(value, fromPreRollSetup = false) {
+    lossLimitSetting = parseInt(value, 10) || 0;
+    if (fromPreRollSetup && canShowDraftSetup()) {
+      renderAll();
+      return;
+    }
+    startNewMatch();
+  }
+
+  function handleModeChange(newMode, fromPreRollSetup = false) {
     const wasPvp = !isAiMode();
     mode = newMode;
-    el.modeSelect.value = newMode;
-    el.mModeSelect.value = newMode;
     const nowPvp = !isAiMode();
+
+    if (fromPreRollSetup && canShowDraftSetup()) {
+      refreshPreRollPreview();
+      return;
+    }
 
     // 若組軍到一半切換 PvP <-> AI，重新啟動該玩法以確保盲擺流程乾淨
     if (isInDraft() && wasPvp !== nowPvp) {
@@ -1620,22 +2016,23 @@ window.ChessApp.UI = (function () {
     maybeScheduleAiMove();
   }
 
-  function handleSideSwitch(newSide) {
+  function handleSideSwitch(newSide, fromPreRollSetup = false) {
     if (playerSide === newSide) return;
     // PvP 盲擺進行中不允許亂切陣營，避免混淆白先黑後順序
     if (isInDraft() && !isAiMode()) return;
 
     playerSide = newSide;
-    el.btnSideW.classList.toggle('active', playerSide === 'w');
-    el.btnSideB.classList.toggle('active', playerSide === 'b');
-    el.btnMSideW.classList.toggle('active', playerSide === 'w');
-    el.btnMSideB.classList.toggle('active', playerSide === 'b');
+
+    if (fromPreRollSetup && canShowDraftSetup()) {
+      refreshPreRollPreview();
+      return;
+    }
 
     if (isInDraft() && isAiMode()) {
       // PvE 組軍中切換陣營：清空先前的對手暫存結果並將操作半場切至新陣營（維持公平）
       draft.completed = { w: null, b: null };
       if (newSide === 'b') {
-        draft.completed.w = Draft.buildAiFullDraft('w', getAiLevel(), draft.terrain);
+        draft.completed.w = Draft.buildAiFullDraft('w', getAiLevel(), draft.terrain, null, getActiveBudget());
       }
       draft.activeColor = newSide;
       if (draft.phase === 'place') {
@@ -1694,7 +2091,7 @@ window.ChessApp.UI = (function () {
       }
     }
 
-    setMidFeedback('↩ 已悔棋（同步回退戰損、錢包、補償骰與地雷狀態）');
+    setMidFeedback('↩ 已悔棋（同步回退戰損、錢包、補償骰與地形狀態）');
     lastEvalCp = evaluateCurrentStateCp();
     lastAiStatText = 'AI 上步：-';
     resetTurnTimer();
@@ -1767,7 +2164,9 @@ window.ChessApp.UI = (function () {
     clearSelection();
     clearAirdropMode();
 
-    // 載入快照時直接進入對弈狀態
+    // 載入快照時鎖定 8×8 並直接進入對弈狀態
+    boardSize = 8;
+    applyBoardDimensionCss(8);
     draft.phase = 'idle';
     draft.battleSummaryVisible = false;
     el.draftModal.classList.add('hidden');
@@ -1788,7 +2187,11 @@ window.ChessApp.UI = (function () {
           compDice: presetEconomy.compDice,
           warLoss: presetEconomy.warLoss,
         }
-      : { economyEnabled: variant === 'draft', attritionEnabled: variant === 'draft' };
+      : {
+          economyEnabled: variant === 'draft',
+          ...lossOptions(),
+          attritionEnabled: variant === 'draft' && lossLimitSetting > 0,
+        };
 
     state = Rules.createStateFromBoard(
       res.state.board,
@@ -1805,11 +2208,7 @@ window.ChessApp.UI = (function () {
       setMidDiceArenaCubes(idleDie, false);
       el.midDiceCaption.textContent = '每死 1 棋 +1 骰';
     }
-    if (state.attritionEnabled) {
-      setMidFeedback('已載入驗收盤面（雙勝利：吃王 OR 戰損 20，支援完整悔棋連動）');
-    } else {
-      setMidFeedback('');
-    }
+    setMidFeedback(state.attritionEnabled ? `已載入盤面｜${battleRuleText()}` : '');
     lastEvalCp = evaluateCurrentStateCp();
     lastAiStatText = `已載入：${sourceLabel}`;
     resetTurnTimer();
@@ -1950,27 +2349,16 @@ window.ChessApp.UI = (function () {
     }
 
     if (state.gameOver) {
-      if (
-        state.endReason === 'checkmate' ||
-        state.endReason === 'king-captured' ||
-        state.endReason === 'attrition'
-      ) {
+      if (state.endReason === 'checkmate' || state.endReason === 'king-captured') {
         el.statusPill.classList.add('game-over');
         el.statusDot.classList.add('win');
         const winLabel = state.winner === 'w' ? '白方' : '黑方';
-        if (state.endReason === 'attrition') {
-          const loseColor = Rules.oppositeColor(state.winner);
-          const loseLabel = loseColor === 'w' ? '白方' : '黑方';
-          el.statusText.textContent = `${winLabel}殲滅獲勝！（${loseLabel}戰損 ${state.warLoss[loseColor]}/${state.warLossLimit}，可悔棋）`;
-        } else {
-          const modeText = state.endReason === 'king-captured' ? '吃王獲勝' : '將死獲勝';
-          el.statusText.textContent = `${winLabel}${modeText}！（可悔棋續測）`;
-        }
+        const modeText = state.endReason === 'king-captured' ? '吃王獲勝' : '將死獲勝';
+        el.statusText.textContent = `${winLabel}${modeText}！（可悔棋續測）`;
       } else {
         el.statusPill.classList.add('draw');
         el.statusDot.classList.add('draw');
         const reasonMap = {
-          'mutual-attrition': '同歸於盡和局（雙方戰損皆達 20）',
           stalemate: '逼和（無合法步）',
           insufficient: '和棋（子力不足）',
           repetition: '和棋（三次重複局面）',
@@ -2077,27 +2465,48 @@ window.ChessApp.UI = (function () {
       el.draftOppPublicBar.classList.add('hidden');
     }
 
-    // 2. 計算下一骰爆牌風險、0~18 進度計量條與爆牌橫幅
+    // 2. 依目前開局軍費上限動態更新規則文字、進度刻度、爆牌風險與爆牌橫幅
+    const { maxTotal, bustLock } = getActiveBudget();
+    const safeCap = Math.max(0, maxTotal - Config.DICE_SIDES);
+    el.diceRuleCopy.innerHTML = `上限 <strong>${maxTotal} 分</strong>｜超過 ${maxTotal} 分立即爆牌，強制鎖定 <strong>${bustLock} 分</strong>`;
+    el.diceMeterWrap.title = `0～${safeCap} 分絕對安全，${safeCap + 1}～${maxTotal - 1} 分有爆牌風險，超過 ${maxTotal} 分立即鎖定為 ${bustLock} 分`;
+    el.diceMarkLock.style.left = `${((bustLock / maxTotal) * 100).toFixed(2)}%`;
+    el.diceMarkLock.title = `爆牌鎖定點：${bustLock} 分`;
+    el.diceMarkSafe.style.left = `${((safeCap / maxTotal) * 100).toFixed(2)}%`;
+    el.diceMarkSafe.title = `安全上限：${safeCap} 分`;
+    el.diceLblLock.textContent = `${bustLock}（爆牌鎖定）`;
+    el.diceLblSafe.textContent = `${safeCap} 安全`;
+    el.diceLblMax.textContent = `${maxTotal} 上限`;
+
+    // 切換右側對局設定區顯示／收合（開擲後自動收合回 620px 精簡樣式）
+    const showSetup = canShowDraftSetup();
+    el.draftModalCard.classList.toggle('with-setup', showSetup);
+    el.draftSetupPane.classList.toggle('hidden', !showSetup);
+    el.btnDraftSetupToggle.classList.toggle('hidden', !showSetup);
+    if (showSetup) {
+      renderDraftSetupPane();
+    }
+
     el.diceRiskTag.classList.remove('safe', 'warn', 'danger');
     el.diceMeterFill.classList.remove('safe', 'warn', 'perfect', 'bust');
     if (draft.busted) {
       el.diceRiskTag.classList.add('danger');
-      el.diceRiskTag.textContent = `💥 爆牌鎖定 ${Config.DICE_BUST_LOCK} 分`;
+      el.diceRiskTag.textContent = `💥 爆牌鎖定 ${bustLock} 分`;
       el.draftTotalPts.textContent = `${draft.totalPts} 分（爆牌鎖定）`;
       el.diceMeterFill.classList.add('bust');
-      el.diceMeterFill.style.width = `${(Config.DICE_BUST_LOCK / Config.DICE_MAX_TOTAL) * 100}%`;
-      el.diceBustBanner.textContent = `💥 累計 ${draft.rawTotal} 分超過 18 分上限！已觸發爆牌，開局軍費強制鎖定為 ${Config.DICE_BUST_LOCK} 分`;
+      el.diceMeterFill.style.width = `${(bustLock / maxTotal) * 100}%`;
+      el.diceBustBanner.textContent = `💥 累計 ${draft.rawTotal} 分超過 ${maxTotal} 分上限！已觸發爆牌，開局軍費強制鎖定為 ${bustLock} 分`;
       el.diceBustBanner.classList.remove('hidden');
     } else if (draft.phase === 'shop') {
-      const isPerfect = draft.totalPts === Config.DICE_MAX_TOTAL;
+      const isPerfect = draft.totalPts === maxTotal;
       el.diceRiskTag.classList.add('safe');
-      el.diceRiskTag.textContent = isPerfect ? '✨ 完美 18 分！' : '✓ 已收手鎖定';
+      el.diceRiskTag.textContent = isPerfect ? `✨ 完美 ${maxTotal} 分！` : '✓ 已收手鎖定';
       el.draftTotalPts.textContent = `${draft.totalPts} 分`;
       el.diceMeterFill.classList.add(isPerfect ? 'perfect' : 'safe');
-      el.diceMeterFill.style.width = `${Math.min(100, (draft.totalPts / Config.DICE_MAX_TOTAL) * 100)}%`;
+      el.diceMeterFill.style.width = `${Math.min(100, (draft.totalPts / maxTotal) * 100)}%`;
       el.diceBustBanner.classList.add('hidden');
     } else {
-      const nextStats = Draft.calcNextRollStats(draft.rawTotal);
+      const nextStats = Draft.calcNextRollStats(draft.rawTotal, maxTotal, bustLock);
       const bustPct = Math.round(nextStats.bustProb * 100);
       el.diceRiskTag.classList.add(bustPct === 0 ? 'safe' : (bustPct < 50 ? 'warn' : 'danger'));
       el.diceRiskTag.textContent = bustPct === 0
@@ -2105,7 +2514,7 @@ window.ChessApp.UI = (function () {
         : `下骰爆牌：${bustPct}%｜期望 ${nextStats.ev.toFixed(1)} 分`;
       el.draftTotalPts.textContent = `${draft.rawTotal} 分`;
       el.diceMeterFill.classList.add(bustPct === 0 ? 'safe' : 'warn');
-      el.diceMeterFill.style.width = `${Math.min(100, (draft.rawTotal / Config.DICE_MAX_TOTAL) * 100)}%`;
+      el.diceMeterFill.style.width = `${Math.min(100, (draft.rawTotal / maxTotal) * 100)}%`;
       el.diceBustBanner.classList.add('hidden');
     }
 
@@ -2208,6 +2617,179 @@ window.ChessApp.UI = (function () {
     }
   }
 
+  function formatTerrainCountsText(counts) {
+    const parts = [];
+    if (counts.hills > 0) parts.push(`⛰ 山丘 ${counts.hills}`);
+    if (counts.mines > 0) parts.push(`💣 地雷 ${counts.mines}`);
+    if (counts.bunkers > 0) parts.push(`🏰 碉堡 ${counts.bunkers}`);
+    if (counts.treasures > 0) parts.push(`💎 寶藏 ${counts.treasures}`);
+    if (counts.portals > 0) parts.push(`🌀 傳送門 ${counts.portals}對`);
+    return parts.length > 0 ? parts.join('｜') : '🗺 無特殊地形';
+  }
+
+  function formatTerrainSummaryPill(terrain) {
+    const counts = Rules.countTerrain(terrain);
+    return `<span class="terrain-summary-pill">${formatTerrainCountsText(counts)}</span>`;
+  }
+
+  function cloneTerrainSettings(src) {
+    return {
+      preset: src.preset,
+      enabled: Object.assign({}, src.enabled),
+    };
+  }
+
+  function renderTerrainModal() {
+    if (!terrainModalDraft) return;
+    const isNone = terrainModalDraft.preset === 'none';
+    const counts = Draft.resolveTerrainCounts(terrainModalDraft);
+
+    const presetBtns = el.terrainPresetGroup.querySelectorAll('[data-preset]');
+    for (let i = 0; i < presetBtns.length; i++) {
+      const btn = presetBtns[i];
+      btn.classList.toggle('active', btn.dataset.preset === terrainModalDraft.preset);
+    }
+
+    const countMap = {
+      hill: counts.hills > 0 ? `${counts.hills} 格` : '0',
+      mine: counts.mines > 0 ? `${counts.mines} 格` : '0',
+      portal: counts.portals > 0 ? `${counts.portals} 對` : '0',
+      bunker: counts.bunkers > 0 ? `${counts.bunkers} 座` : '0',
+      treasure: counts.treasures > 0 ? `${counts.treasures} 顆` : '0',
+    };
+
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < Config.TERRAIN_TOGGLE_ITEMS.length; i++) {
+      const item = Config.TERRAIN_TOGGLE_ITEMS[i];
+      const checked = terrainModalDraft.enabled[item.key] !== false;
+
+      const label = document.createElement('label');
+      label.className = `terrain-toggle-item${isNone ? ' is-disabled' : ''}`;
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = checked;
+      checkbox.disabled = isNone;
+      checkbox.addEventListener('change', () => {
+        terrainModalDraft.enabled[item.key] = checkbox.checked;
+        renderTerrainModal();
+      });
+
+      const textWrap = document.createElement('div');
+      textWrap.className = 'terrain-toggle-text';
+      textWrap.innerHTML = `
+        <div class="terrain-toggle-head">
+          <span class="terrain-toggle-name">${escapeHtml(item.label)}</span>
+          <span class="terrain-toggle-count">${escapeHtml(countMap[item.key])}</span>
+        </div>
+        <span class="terrain-toggle-desc">${escapeHtml(item.desc)}</span>
+      `;
+
+      label.appendChild(checkbox);
+      label.appendChild(textWrap);
+      frag.appendChild(label);
+    }
+
+    el.terrainToggleList.innerHTML = '';
+    el.terrainToggleList.appendChild(frag);
+
+    const totalKinds = counts.hills + counts.mines + counts.bunkers + counts.treasures + counts.portals;
+    el.terrainPreviewSummary.textContent = totalKinds > 0
+      ? formatTerrainCountsText(counts)
+      : '🗺 無特殊地形（純粹棋子對決）';
+    el.terrainPreviewSummary.classList.toggle('is-none', totalKinds === 0);
+  }
+
+  function openTerrainModal() {
+    if (variant !== 'draft') return;
+    closeMobileSheet();
+    pauseTimer(true);
+    terrainModalDraft = cloneTerrainSettings(terrainSettings);
+    renderTerrainModal();
+    el.terrainModal.classList.remove('hidden');
+  }
+
+  function closeTerrainModal() {
+    if (el.terrainModal.classList.contains('hidden')) return;
+    el.terrainModal.classList.add('hidden');
+    terrainModalDraft = null;
+    pauseTimer(false);
+  }
+
+  function applyTerrainModalAndRestart() {
+    if (!terrainModalDraft) return;
+    terrainSettings = cloneTerrainSettings(terrainModalDraft);
+    el.terrainModal.classList.add('hidden');
+    terrainModalDraft = null;
+    pauseTimer(false);
+    startNewMatch();
+  }
+
+  function renderDraftSetupPane() {
+    const isNone = terrainSettings.preset === 'none';
+    const counts = Draft.resolveTerrainCounts(terrainSettings);
+
+    const presetBtns = el.dTerrainPresetGroup.querySelectorAll('[data-preset]');
+    for (let i = 0; i < presetBtns.length; i++) {
+      const btn = presetBtns[i];
+      btn.classList.toggle('active', btn.dataset.preset === terrainSettings.preset);
+    }
+
+    const countMap = {
+      hill: counts.hills > 0 ? `${counts.hills} 格` : '0',
+      mine: counts.mines > 0 ? `${counts.mines} 格` : '0',
+      portal: counts.portals > 0 ? `${counts.portals} 對` : '0',
+      bunker: counts.bunkers > 0 ? `${counts.bunkers} 座` : '0',
+      treasure: counts.treasures > 0 ? `${counts.treasures} 顆` : '0',
+    };
+
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < Config.TERRAIN_TOGGLE_ITEMS.length; i++) {
+      const item = Config.TERRAIN_TOGGLE_ITEMS[i];
+      const checked = terrainSettings.enabled[item.key] !== false;
+
+      const label = document.createElement('label');
+      label.className = `terrain-toggle-item${isNone ? ' is-disabled' : ''}`;
+
+      const checkbox = document.createElement('input');
+      checkbox.type = 'checkbox';
+      checkbox.checked = checked;
+      checkbox.disabled = isNone;
+      checkbox.addEventListener('change', () => {
+        terrainSettings.enabled[item.key] = checkbox.checked;
+        if (canShowDraftSetup()) {
+          refreshPreRollPreview();
+        }
+      });
+
+      const textWrap = document.createElement('div');
+      textWrap.className = 'terrain-toggle-text';
+      textWrap.innerHTML = `
+        <div class="terrain-toggle-head">
+          <span class="terrain-toggle-name">${escapeHtml(item.label)}</span>
+          <span class="terrain-toggle-count">${escapeHtml(countMap[item.key])}</span>
+        </div>
+        <span class="terrain-toggle-desc">${escapeHtml(item.desc)}</span>
+      `;
+
+      label.appendChild(checkbox);
+      label.appendChild(textWrap);
+      frag.appendChild(label);
+    }
+
+    el.dTerrainToggleList.innerHTML = '';
+    el.dTerrainToggleList.appendChild(frag);
+
+    const totalKinds = counts.hills + counts.mines + counts.bunkers + counts.treasures + counts.portals;
+    el.dTerrainPreview.textContent = totalKinds > 0
+      ? formatTerrainCountsText(counts)
+      : '🗺 無特殊地形（純粹棋子對決）';
+    el.dTerrainPreview.classList.toggle('is-none', totalKinds === 0);
+
+    const isCollapsed = el.draftSetupPane.classList.contains('mobile-collapsed');
+    el.draftSetupToggleArrow.textContent = isCollapsed ? '▾' : '▴';
+  }
+
   function renderDraftDock() {
     // 情境 0：骰子組軍的搖骰／購棋／換手期間 -> 左側欄保持展開佔位，確保關閉彈窗進入佈陣時棋盤零跳動
     if (draft.phase === 'roll' || draft.phase === 'shop' || draft.phase === 'curtain') {
@@ -2219,23 +2801,23 @@ window.ChessApp.UI = (function () {
       el.dockMidgameView.classList.add('hidden');
       el.dockSummaryView.classList.add('hidden');
 
-      const tCounts = Rules.countTerrain(draft.terrain);
-      el.dockPrepTerrain.innerHTML = `<span class="terrain-summary-pill">⛰ 山丘 ${tCounts.hills}｜💣 地雷 ${tCounts.mines}</span>`;
+      el.dockPrepTerrain.innerHTML = formatTerrainSummaryPill(draft.terrain);
       return;
     }
 
     // 情境 1：佈陣中 -> 左側欄切換為佈陣托盤
     if (draft.phase === 'place') {
       setLeftPaneVisibility(true);
+      const placeHalfText = getHalfRangeLabel(draft.activeColor, boardSize);
       el.leftPaneTitle.textContent = '半場盲擺佈陣';
-      el.leftPanePhase.textContent = draft.activeColor === 'w' ? '白方 1–4 列' : '黑方 5–8 列';
+      el.leftPanePhase.textContent = placeHalfText;
       el.dockPrepView.classList.add('hidden');
       el.dockPlaceView.classList.remove('hidden');
       el.dockMidgameView.classList.add('hidden');
       el.dockSummaryView.classList.add('hidden');
 
       const isWhite = draft.activeColor === 'w';
-      el.dockSideBadge.textContent = isWhite ? '白方佈陣（1–4 列）' : '黑方佈陣（5–8 列）';
+      el.dockSideBadge.textContent = `${isWhite ? '白方' : '黑方'}佈陣（${placeHalfText}）`;
       el.dockSideBadge.classList.toggle('black-side', !isWhite);
       const bustLabel = draft.busted ? ` 💥爆牌→${draft.totalPts}分` : ` = ${draft.totalPts} 分`;
       const leftoverNow = getRemainingPoints();
@@ -2285,7 +2867,7 @@ window.ChessApp.UI = (function () {
       }
 
       // [v6 手機版佈陣專用常駐底欄] 同步待擺棋子列與操作按鈕，避免每放一顆都要重開分頁
-      el.mobilePlaceBadge.textContent = isWhite ? '白方 1–4列' : '黑方 5–8列';
+      el.mobilePlaceBadge.textContent = placeHalfText;
       el.mobilePlaceBadge.classList.toggle('black-side', !isWhite);
       el.btnMobilePlaceConfirm.disabled = remCount > 0;
       el.btnMobilePlaceConfirm.textContent = remCount > 0
@@ -2380,8 +2962,8 @@ window.ChessApp.UI = (function () {
         el.midOppBurstPill.textContent = `對手(${oppName}) 💰${oppWallet}分 · 🎲×0`;
       }
 
-      // 更新半場空降標題（白 1–4 列 / 黑 5–8 列 + 剩餘可用空格數）
-      const halfRangeLabel = isWhite ? '白 1–4 列' : '黑 5–8 列';
+      // 更新半場空降標題（依棋盤尺寸顯示己方半場列範圍 + 剩餘可用空格數）
+      const halfRangeLabel = getHalfRangeLabel(turn, state.boardSize || boardSize);
       el.midShopLabel.textContent = `🪂 半場增援（${halfRangeLabel}・${validEmptySpots.length} 格）`;
 
 
@@ -2420,13 +3002,12 @@ window.ChessApp.UI = (function () {
       el.midShopButtons.innerHTML = '';
       el.midShopButtons.appendChild(frag);
 
-      // 精簡戰報列（含雙勝利戰損進度、開局骰點與剩餘山丘／地雷）
-      const tCounts = Rules.countTerrain(state.terrain);
-      const terrainPill = `<span class="terrain-summary-pill">⛰ 山丘 ${tCounts.hills}｜💣 地雷 ${tCounts.mines}</span>`;
+      // 精簡戰報列（含雙勝利戰損進度、開局骰點與剩餘山丘／地雷／寶藏）
+      const terrainPill = formatTerrainSummaryPill(state.terrain);
       const limit = state.warLossLimit || Config.WAR_LOSS_LIMIT;
       const wL = (state.warLoss && state.warLoss.w) || 0;
       const bL = (state.warLoss && state.warLoss.b) || 0;
-      const anyDanger = wL >= Config.WAR_LOSS_DANGER_THRESHOLD || bL >= Config.WAR_LOSS_DANGER_THRESHOLD;
+      const anyDanger = isDangerLoss(wL, limit) || isDangerLoss(bL, limit);
       const lossPill = state.attritionEnabled
         ? `<span class="loss-summary-pill${anyDanger ? ' danger' : ''}">⚔ 戰損 白 ${wL}/${limit} · 黑 ${bL}/${limit}</span>`
         : '';
@@ -2457,12 +3038,11 @@ window.ChessApp.UI = (function () {
 
       const w = draft.completed.w;
       const b = draft.completed.b;
-      const tCounts = Rules.countTerrain(state.terrain);
       const fmtSide = (label, d) => {
         const res = d.busted ? `<span class="bust-tag">💥爆牌→${d.total}分</span>` : `<strong>${d.total}分</strong>`;
         return `<span class="summary-side">🎲 <strong>${label}</strong> [${d.rolls.join('+')}] ${res}（花 ${d.spent} / 錢包 +${d.leftover}）</span>`;
       };
-      const terrainPill = `<span class="terrain-summary-pill">⛰ 山丘 ${tCounts.hills}｜💣 剩餘地雷 ${tCounts.mines}</span>`;
+      const terrainPill = formatTerrainSummaryPill(state.terrain);
       el.dockBattleSummary.innerHTML = fmtSide('白方', w) + fmtSide('黑方', b) + terrainPill;
       return;
     }
@@ -2480,10 +3060,12 @@ window.ChessApp.UI = (function () {
     const isPlacePhase = draft.phase === 'place';
     const isCurtain = draft.phase === 'curtain';
     const activeBoard = isCurtain
-      ? Rules.createEmptyBoard()
+      ? Rules.createEmptyBoard(boardSize)
       : (isPlacePhase ? draft.workingBoard : state.board);
+    const size = Rules.getBoardSize(activeBoard);
+    const half = size / 2;
     const activeTerrain = isCurtain
-      ? Rules.createEmptyTerrain()
+      ? Rules.createEmptyTerrain(size)
       : (isPlacePhase ? draft.terrain : state.terrain);
 
     const lastMove = !isInDraft() && state.history.length > 0
@@ -2528,10 +3110,10 @@ window.ChessApp.UI = (function () {
 
     const fragment = document.createDocumentFragment();
 
-    for (let vr = 0; vr < Config.BOARD_SIZE; vr++) {
-      for (let vc = 0; vc < Config.BOARD_SIZE; vc++) {
-        const r = flipped ? (Config.BOARD_SIZE - 1 - vr) : vr;
-        const c = flipped ? (Config.BOARD_SIZE - 1 - vc) : vc;
+    for (let vr = 0; vr < size; vr++) {
+      for (let vc = 0; vc < size; vc++) {
+        const r = flipped ? (size - 1 - vr) : vr;
+        const c = flipped ? (size - 1 - vc) : vc;
 
         const sq = document.createElement('div');
         const isLight = (r + c) % 2 === 0;
@@ -2539,24 +3121,57 @@ window.ChessApp.UI = (function () {
         sq.dataset.r = r;
         sq.dataset.c = c;
 
-        // 棋子飛行到地雷格的 195ms 期間暫時保留地雷圖示，落地瞬間再同步爆破消失
+        // 棋子飛行期間暫時保留即將觸發消失的地形圖示（地雷／寶藏／剛被擊碎的碉堡）
         const animRec = !isInDraft() && activeMoveAnim ? activeMoveAnim.record : null;
         const holdMineDuringFlight = Boolean(
           animRec && animRec.triggeredMine && animRec.to.r === r && animRec.to.c === c
         );
+        const holdTreasureDuringFlight = Boolean(
+          animRec && animRec.collectedTreasure && animRec.to.r === r && animRec.to.c === c
+        );
+        const animBunkerPos = animRec && animRec.bunkerBreak ? (animRec.bunkerPos || animRec.to) : null;
+        const holdBunkerDuringFlight = Boolean(
+          animBunkerPos && !activeMoveAnim.bunkerImpacted && animBunkerPos.r === r && animBunkerPos.c === c
+        );
         const cellTerrain = holdMineDuringFlight
           ? Config.TERRAIN_MINE
-          : (activeTerrain ? activeTerrain[r][c] : null);
+          : (holdTreasureDuringFlight
+              ? Config.TERRAIN_TREASURE
+              : (holdBunkerDuringFlight
+                  ? Config.TERRAIN_BUNKER
+                  : (activeTerrain ? activeTerrain[r][c] : null)));
+
+        const cellPiece = activeBoard[r][c];
         if (cellTerrain === Config.TERRAIN_HILL) {
           sq.classList.add('terrain-hill');
           sq.title = '山丘（永久路障）：不可停留、不可破壞，阻擋車／象／后射線，僅騎士可跳過';
         } else if (cellTerrain === Config.TERRAIN_MINE) {
           sq.classList.add('terrain-mine');
           sq.title = '地雷：不阻擋路徑；一般棋子停留其上同歸於盡（地雷消失），國王禁止進入';
+        } else if (cellTerrain === Config.TERRAIN_TREASURE) {
+          sq.classList.add('terrain-treasure');
+          sq.title = '寶藏：不阻擋路徑，滑行跨過不撿取；任一棋子（含國王）停留其上即拾取，寶藏消失並立即獲得 +1 補償骰';
+        } else if (cellTerrain === Config.TERRAIN_BUNKER) {
+          sq.classList.add('terrain-bunker');
+          if (cellPiece) {
+            sq.classList.add('bunker-occupied');
+            if (Rules.getType(cellPiece) !== 'K') {
+              sq.classList.add('bunker-shielded');
+              sq.title = '碉堡（護盾生效中）：非王棋子獲一次免死保護；敵方攻擊僅擊碎碉堡並退回原格';
+            } else {
+              sq.title = '碉堡（國王例外）：國王進入碉堡無法獲得免死保護';
+            }
+          } else {
+            sq.title = '碉堡：不阻擋射線；非王棋子進駐可獲一次免死保護（國王例外），遭攻擊時擊碎碉堡並令攻擊方退回原格';
+          }
+        } else if (cellTerrain === Config.TERRAIN_PORTAL) {
+          sq.classList.add('terrain-portal');
+          if (cellPiece) sq.classList.add('portal-occupied');
+          sq.title = '傳送門（雙向連通對面底線）：滑行跨過不觸發；停留立即傳送至對端出口（出口有友軍禁入、有敵軍直接吃掉）';
         }
 
         if (isPlacePhase) {
-          if (Draft.isOwnHalfRow(r, draft.activeColor)) {
+          if (Draft.isOwnHalfRow(r, draft.activeColor, size)) {
             if (cellTerrain) {
               sq.classList.add('place-terrain-blocked');
             } else {
@@ -2567,10 +3182,10 @@ window.ChessApp.UI = (function () {
           }
         }
 
-        // [M3] 佈陣與空降選格時繪製第 4 列與第 5 列之間的半場分界線（不可越線）
+        // [M3] 佈陣與空降選格時繪製半場分界線（不可越線）
         if (isPlacePhase || (!isInDraft() && airdropType)) {
-          if (vr === 3) sq.classList.add('half-border-bottom');
-          if (vr === 4) sq.classList.add('half-border-top');
+          if (vr === half - 1) sq.classList.add('half-border-bottom');
+          if (vr === half) sq.classList.add('half-border-top');
         }
 
         // [M3] 空降選格模式高亮（只允許己方半場、無棋子、無山丘／地雷）
@@ -2583,12 +3198,18 @@ window.ChessApp.UI = (function () {
         }
 
         if (lastMove) {
+          const lastDest = lastMove.teleportTo || lastMove.to;
           if (lastMove.from.r === r && lastMove.from.c === c) sq.classList.add('last-from');
-          if (lastMove.to.r === r && lastMove.to.c === c) sq.classList.add('last-to');
+          if (lastDest.r === r && lastDest.c === c) sq.classList.add('last-to');
         }
 
         if (recentDropSet.has(`${r},${c}`) && activeBoard[r][c]) {
           sq.classList.add('last-airdrop');
+        }
+
+        if (!isInDraft() && lastMove && lastMove.defection
+            && lastMove.defection.r === r && lastMove.defection.c === c) {
+          sq.classList.add('last-defect');
         }
 
         if (!isInDraft() && selectedSq && selectedSq.r === r && selectedSq.c === c) {
@@ -2600,28 +3221,43 @@ window.ChessApp.UI = (function () {
           sq.classList.add('king-in-check');
         }
 
-        if (cellTerrain === Config.TERRAIN_HILL || cellTerrain === Config.TERRAIN_MINE) {
+        if (
+          cellTerrain === Config.TERRAIN_HILL ||
+          cellTerrain === Config.TERRAIN_MINE ||
+          cellTerrain === Config.TERRAIN_TREASURE ||
+          cellTerrain === Config.TERRAIN_BUNKER ||
+          cellTerrain === Config.TERRAIN_PORTAL
+        ) {
           const tIcon = document.createElement('span');
           tIcon.className = 'terrain-icon';
-          tIcon.innerHTML = cellTerrain === Config.TERRAIN_HILL ? HILL_SVG : MINE_SVG;
+          tIcon.innerHTML = cellTerrain === Config.TERRAIN_HILL
+            ? HILL_SVG
+            : (cellTerrain === Config.TERRAIN_MINE
+                ? MINE_SVG
+                : (cellTerrain === Config.TERRAIN_TREASURE
+                    ? TREASURE_SVG
+                    : (cellTerrain === Config.TERRAIN_BUNKER ? BUNKER_SVG : PORTAL_SVG)));
           sq.appendChild(tIcon);
 
           const tTag = document.createElement('span');
           tTag.className = 'terrain-tag';
-          tTag.textContent = cellTerrain === Config.TERRAIN_HILL ? '山丘' : '地雷';
+          tTag.textContent = cellTerrain === Config.TERRAIN_HILL
+            ? '山丘'
+            : (cellTerrain === Config.TERRAIN_MINE
+                ? '地雷'
+                : (cellTerrain === Config.TERRAIN_TREASURE
+                    ? '寶藏'
+                    : (cellTerrain === Config.TERRAIN_BUNKER ? '碉堡' : '傳送')));
           sq.appendChild(tTag);
         }
 
-        // 飛行期間在被吃格暫時保留受害棋子，直到攻擊方落地瞬間才吃除
-        const showNormalVictim = Boolean(
-          animRec && animRec.captured && !animRec.isEnPassant && animRec.to.r === r && animRec.to.c === c
-        );
-        const showEpVictim = Boolean(
-          animRec && animRec.captured && animRec.isEnPassant && animRec.capturedPos &&
-          animRec.capturedPos.r === r && animRec.capturedPos.c === c
+        // 飛行期間在實際被吃格（入口門或出口門）暫時保留受害棋子，直到抵達瞬間吃除
+        const animCapPos = animRec && animRec.captured ? (animRec.capturedPos || animRec.to) : null;
+        const showVictim = Boolean(
+          animCapPos && animCapPos.r === r && animCapPos.c === c
         );
 
-        if (showNormalVictim || showEpVictim) {
+        if (showVictim) {
           const vColor = Rules.getColor(animRec.captured);
           const vType = Rules.getType(animRec.captured);
           const victimEl = document.createElement('span');
@@ -2630,16 +3266,25 @@ window.ChessApp.UI = (function () {
           sq.appendChild(victimEl);
         }
 
-        const piece = activeBoard[r][c];
+        const piece = cellPiece;
         if (piece) {
-          const pColor = Rules.getColor(piece);
-          const pType = Rules.getType(piece);
-          const isAnimDest = Boolean(animRec && animRec.to.r === r && animRec.to.c === c);
-          const isJustLanded = !animRec && landedSquareKey === `${r},${c}`;
-          const pieceEl = document.createElement('span');
-          pieceEl.className = `piece ${pColor === 'w' ? 'white' : 'black'}${isAnimDest ? ' piece-anim-hidden' : ''}${isJustLanded ? ' piece-just-landed' : ''}`;
-          pieceEl.textContent = Config.PIECE_SYMBOLS[pType];
-          sq.appendChild(pieceEl);
+          const animDest = animRec ? (animRec.teleportTo || animRec.to) : null;
+          const isAnimHidden = Boolean(
+            animRec && (
+              animRec.bunkerBreak
+                ? (animRec.from.r === r && animRec.from.c === c)
+                : (animDest && animDest.r === r && animDest.c === c)
+            )
+          );
+          if (!isAnimHidden) {
+            const pColor = Rules.getColor(piece);
+            const pType = Rules.getType(piece);
+            const isJustLanded = !animRec && landedSquareKey === `${r},${c}`;
+            const pieceEl = document.createElement('span');
+            pieceEl.className = `piece ${pColor === 'w' ? 'white' : 'black'}${isJustLanded ? ' piece-just-landed' : ''}`;
+            pieceEl.textContent = Config.PIECE_SYMBOLS[pType];
+            sq.appendChild(pieceEl);
+          }
         }
 
         const legalMove = legalMap.get(`${r},${c}`);
@@ -2647,6 +3292,12 @@ window.ChessApp.UI = (function () {
           const hint = document.createElement('span');
           if (legalMove.triggeredMine) {
             hint.className = 'hint-mine';
+          } else if (legalMove.bunkerBreak) {
+            hint.className = 'hint-bunker-break';
+          } else if (legalMove.teleportTo) {
+            hint.className = `hint-portal${legalMove.captured ? ' is-capture' : ''}`;
+          } else if (legalMove.collectedTreasure) {
+            hint.className = 'hint-treasure';
           } else {
             hint.className = legalMove.captured ? 'hint-capture' : 'hint-dot';
           }
@@ -2656,10 +3307,10 @@ window.ChessApp.UI = (function () {
         if (vc === 0) {
           const rankLabel = document.createElement('span');
           rankLabel.className = 'coord-rank';
-          rankLabel.textContent = String(Config.BOARD_SIZE - r);
+          rankLabel.textContent = String(size - r);
           sq.appendChild(rankLabel);
         }
-        if (vr === Config.BOARD_SIZE - 1) {
+        if (vr === size - 1) {
           const fileLabel = document.createElement('span');
           fileLabel.className = 'coord-file';
           fileLabel.textContent = Config.FILES[c];
@@ -2709,7 +3360,7 @@ window.ChessApp.UI = (function () {
             busted: Boolean(draft.busted),
             active: true,
             openHtml: isRolling
-              ? (draft.rolls.length > 0 ? `搖骰中 ${draft.rawTotal} 分 [${draft.rolls.join('+')}]` : '準備搖骰（上限 18）')
+              ? (draft.rolls.length > 0 ? `搖骰中 ${draft.rawTotal} 分 [${draft.rolls.join('+')}]` : `準備搖骰（上限 ${getActiveBudget().maxTotal}）`)
               : (draft.busted
                   ? `開局 <span class="bust-inline">💥爆→${draft.totalPts}分</span> [${draft.rolls.join('+')}]`
                   : `開局 ${draft.totalPts} 分 [${draft.rolls.join('+')}]`),
@@ -2800,7 +3451,7 @@ window.ChessApp.UI = (function () {
     el.ecoBurstW.className = `eco-burst-line${wSnap.burstLevel ? ' ' + wSnap.burstLevel : ''}`;
     el.ecoBurstB.className = `eco-burst-line${bSnap.burstLevel ? ' ' + bSnap.burstLevel : ''}`;
 
-    // [M4] 渲染雙方戰損進度條（戰損 X / 20，接近 20 時亮紅警示）
+    // [M4] 渲染雙方戰損進度條（接近上限時亮紅警示）
     const showLoss = !isInDraft() && Boolean(state.attritionEnabled);
     el.lossBoxW.classList.toggle('hidden', !showLoss);
     el.lossBoxB.classList.toggle('hidden', !showLoss);
@@ -2812,8 +3463,8 @@ window.ChessApp.UI = (function () {
       const updateLossMeter = (lossVal, boxEl, textEl, barEl, cardEl) => {
         const pct = Math.min(100, (lossVal / limit) * 100);
         const isFatal = lossVal >= limit;
-        const isDanger = !isFatal && lossVal >= Config.WAR_LOSS_DANGER_THRESHOLD;
-        const isWarn = !isFatal && !isDanger && lossVal >= Config.WAR_LOSS_WARN_THRESHOLD;
+        const isDanger = !isFatal && isDangerLoss(lossVal, limit);
+        const isWarn = !isFatal && !isDanger && isWarnLoss(lossVal, limit);
 
         boxEl.classList.remove('warn', 'danger');
         if (isFatal || isDanger) boxEl.classList.add('danger');
@@ -2822,7 +3473,7 @@ window.ChessApp.UI = (function () {
         if (isFatal) cardEl.classList.add('loss-fatal-card');
         else if (isDanger) cardEl.classList.add('loss-danger-card');
 
-        const suffix = isFatal ? ' ☠' : (isDanger ? ' ⚠️' : '');
+        const suffix = isFatal ? ' 🗡倒戈中' : (isDanger ? ' ⚠️' : '');
         textEl.textContent = `${lossVal} / ${limit}${suffix}`;
         barEl.style.width = `${pct.toFixed(1)}%`;
       };
@@ -2848,26 +3499,22 @@ window.ChessApp.UI = (function () {
 
     if (state.gameOver) {
       if (state.winner === 'w') {
-        const tag = state.endReason === 'king-captured' ? '★' : (state.endReason === 'attrition' ? '☠' : '#');
-        const sub = state.endReason === 'king-captured'
-          ? '吃王獲勝'
-          : (state.endReason === 'attrition' ? `殲滅勝（黑戰損 ${state.warLoss.b}/${state.warLossLimit}）` : '將死獲勝');
+        const tag = state.endReason === 'king-captured' ? '★' : '#';
+        const sub = state.endReason === 'king-captured' ? '吃王獲勝' : '將死獲勝';
         el.evalValue.textContent = `白勝 ${tag}`;
         el.evalValue.classList.add('adv-white');
         el.evalSub.textContent = sub;
         whiteBarPercent = 100;
       } else if (state.winner === 'b') {
-        const tag = state.endReason === 'king-captured' ? '★' : (state.endReason === 'attrition' ? '☠' : '#');
-        const sub = state.endReason === 'king-captured'
-          ? '吃王獲勝'
-          : (state.endReason === 'attrition' ? `殲滅勝（白戰損 ${state.warLoss.w}/${state.warLossLimit}）` : '將死獲勝');
+        const tag = state.endReason === 'king-captured' ? '★' : '#';
+        const sub = state.endReason === 'king-captured' ? '吃王獲勝' : '將死獲勝';
         el.evalValue.textContent = `黑勝 ${tag}`;
         el.evalValue.classList.add('adv-black');
         el.evalSub.textContent = sub;
         whiteBarPercent = 0;
       } else {
         el.evalValue.textContent = '0.00';
-        el.evalSub.textContent = state.endReason === 'mutual-attrition' ? '雙方戰損達標和局' : '和局';
+        el.evalSub.textContent = '和局';
         whiteBarPercent = 50;
       }
     } else if (Math.abs(lastEvalCp) >= AI.MATE_SCORE - 1000) {
@@ -2894,7 +3541,7 @@ window.ChessApp.UI = (function () {
   }
 
   /**
-   * [v6 手機版常駐介面渲染] 更新上下 HUD（錢包、補償骰、戰損 X/20）、固定高度提示條、佈陣列與底部圖示列
+   * [v6 手機版常駐介面渲染] 更新上下 HUD（錢包、補償骰、戰損）、固定高度提示條、佈陣列與底部圖示列
    */
   function renderMobileChrome() {
     const flipped = isBoardFlipped();
@@ -2922,8 +3569,8 @@ window.ChessApp.UI = (function () {
 
       const isActive = !isInDraft() && !state.gameOver && state.turn === color;
       const lossVal = !isInDraft() && state.attritionEnabled && state.warLoss ? (state.warLoss[color] || 0) : 0;
-      const isDanger = !isInDraft() && state.attritionEnabled && lossVal >= Config.WAR_LOSS_DANGER_THRESHOLD;
-      const isWarn = !isInDraft() && state.attritionEnabled && !isDanger && lossVal >= Config.WAR_LOSS_WARN_THRESHOLD;
+      const isDanger = !isInDraft() && state.attritionEnabled && isDangerLoss(lossVal, limit);
+      const isWarn = !isInDraft() && state.attritionEnabled && !isDanger && isWarnLoss(lossVal, limit);
 
       stripEl.classList.toggle('is-active', isActive && !isDanger);
       stripEl.classList.toggle('is-danger', isDanger);
@@ -2937,7 +3584,9 @@ window.ChessApp.UI = (function () {
         walletEl.textContent = `💰${wVal}`;
         diceEl.textContent = `🎲${dVal}`;
         diceEl.classList.toggle('has-dice', dVal > 0);
-        lossEl.textContent = `戰損 ${lossVal}/${limit}`;
+        const lossOff = isInDraft() ? lossLimitSetting === 0 : !state.attritionEnabled;
+        lossEl.classList.toggle('hidden', lossOff);
+        lossEl.textContent = `戰損 ${lossVal}/${isInDraft() ? (lossLimitSetting || limit) : limit}`;
         lossEl.classList.toggle('warn', isWarn);
         lossEl.classList.toggle('danger', isDanger);
       }
@@ -2972,8 +3621,8 @@ window.ChessApp.UI = (function () {
 
       if (inAirdrop) {
         const item = Config.SHOP_ITEMS.find((it) => it.type === airdropType);
-        const halfLabel = state.turn === 'w' ? '1–4列' : '5–8列';
-        el.mobileBannerText.textContent = `🪂 點己方 ${halfLabel} 亮綠空格空降【${item ? item.label : ''}】`;
+        const halfLabel = getHalfRangeLabel(state.turn, state.boardSize || boardSize);
+        el.mobileBannerText.textContent = `🪂 點 ${halfLabel} 亮綠空格空降【${item ? item.label : ''}】`;
       } else if (inRescue) {
         el.mobileBannerText.textContent = '🚨 無合法步！請開 🎲 行動空降救援';
       } else if (midgameFeedback) {
@@ -3062,6 +3711,14 @@ window.ChessApp.UI = (function () {
       timeSpan.textContent = formatDurationShort(rec.thinkMs || 0);
 
       cell.appendChild(moveSpan);
+      if (rec.defection) {
+        const d = rec.defection;
+        const tag = document.createElement('span');
+        tag.className = 'history-defect-tag';
+        tag.textContent = `🗡${Config.PIECE_SYMBOLS[d.from[1]]}${Rules.toAlgebraic(d.r, d.c, state.boardSize || boardSize)}`;
+        tag.title = `走子後 ${d.from[0] === 'w' ? '白方' : '黑方'}回合開始，該棋倒戈`;
+        cell.appendChild(tag);
+      }
       cell.appendChild(timeSpan);
       return cell;
     };
@@ -3159,10 +3816,11 @@ window.ChessApp.UI = (function () {
       return;
     }
 
+    const curSize = Rules.getBoardSize(state.board);
     let wMat = 0;
     let bMat = 0;
-    for (let r = 0; r < Config.BOARD_SIZE; r++) {
-      for (let c = 0; c < Config.BOARD_SIZE; c++) {
+    for (let r = 0; r < curSize; r++) {
+      for (let c = 0; c < curSize; c++) {
         const p = state.board[r][c];
         if (!p) continue;
         if (p[0] === 'w') wMat += stdVal[p[1]] || 0;
@@ -3293,9 +3951,45 @@ window.ChessApp.UI = (function () {
     });
 
     el.variantSelect.addEventListener('change', (e) => handleVariantChange(e.target.value));
-    el.modeSelect.addEventListener('change', (e) => handleModeChange(e.target.value));
-    el.btnSideW.addEventListener('click', () => handleSideSwitch('w'));
-    el.btnSideB.addEventListener('click', () => handleSideSwitch('b'));
+    el.boardSizeSelect.addEventListener('change', (e) => handleBoardSizeChange(e.target.value, false));
+    el.modeSelect.addEventListener('change', (e) => handleModeChange(e.target.value, false));
+    el.budgetSelect.addEventListener('change', (e) => handleBudgetChange(e.target.value, false));
+    el.limitSelect.addEventListener('change', (e) => handleLimitChange(e.target.value, false));
+    el.mBoardSizeSelect.addEventListener('change', (e) => {
+      closeMobileMenuModal();
+      handleBoardSizeChange(e.target.value, false);
+    });
+    el.mBudgetSelect.addEventListener('change', (e) => {
+      closeMobileMenuModal();
+      handleBudgetChange(e.target.value, false);
+    });
+    el.mLimitSelect.addEventListener('change', (e) => {
+      closeMobileMenuModal();
+      handleLimitChange(e.target.value, false);
+    });
+    el.btnSideW.addEventListener('click', () => handleSideSwitch('w', false));
+    el.btnSideB.addEventListener('click', () => handleSideSwitch('b', false));
+
+    // 開局整合設定面板事件（右側對局設定 ＋ 手機折疊切換）
+    el.btnDraftSetupToggle.addEventListener('click', () => {
+      const collapsed = el.draftSetupPane.classList.toggle('mobile-collapsed');
+      el.draftSetupToggleArrow.textContent = collapsed ? '▾' : '▴';
+    });
+    el.dVariantSelect.addEventListener('change', (e) => handleVariantChange(e.target.value));
+    el.dBoardSizeSelect.addEventListener('change', (e) => handleBoardSizeChange(e.target.value, true));
+    el.dModeSelect.addEventListener('change', (e) => handleModeChange(e.target.value, true));
+    el.dBudgetSelect.addEventListener('change', (e) => handleBudgetChange(e.target.value, true));
+    el.dLimitSelect.addEventListener('change', (e) => handleLimitChange(e.target.value, true));
+    el.btnDSideW.addEventListener('click', () => handleSideSwitch('w', true));
+    el.btnDSideB.addEventListener('click', () => handleSideSwitch('b', true));
+    el.dTerrainPresetGroup.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-preset]');
+      if (!btn || !canShowDraftSetup()) return;
+      const presetKey = btn.dataset.preset;
+      if (!Config.TERRAIN_PRESETS[presetKey]) return;
+      terrainSettings.preset = presetKey;
+      refreshPreRollPreview();
+    });
     el.btnRules.addEventListener('click', openRulesModal);
     el.btnSound.addEventListener('click', handleToggleSound);
     el.btnSnapshot.addEventListener('click', openSnapshotModal);
@@ -3353,6 +4047,27 @@ window.ChessApp.UI = (function () {
     el.rulesClose.addEventListener('click', closeRulesModal);
     el.rulesModal.addEventListener('click', (e) => {
       if (e.target === el.rulesModal) closeRulesModal();
+    });
+
+    // 地形設定彈窗事件
+    el.btnTerrain.addEventListener('click', openTerrainModal);
+    el.btnMTerrain.addEventListener('click', () => {
+      closeMobileMenuModal();
+      openTerrainModal();
+    });
+    el.terrainModalClose.addEventListener('click', closeTerrainModal);
+    el.btnTerrainCancel.addEventListener('click', closeTerrainModal);
+    el.btnTerrainApply.addEventListener('click', applyTerrainModalAndRestart);
+    el.terrainModal.addEventListener('click', (e) => {
+      if (e.target === el.terrainModal) closeTerrainModal();
+    });
+    el.terrainPresetGroup.addEventListener('click', (e) => {
+      const btn = e.target.closest('[data-preset]');
+      if (!btn || !terrainModalDraft) return;
+      const presetKey = btn.dataset.preset;
+      if (!Config.TERRAIN_PRESETS[presetKey]) return;
+      terrainModalDraft.preset = presetKey;
+      renderTerrainModal();
     });
 
     // [v6 手機版分頁列、浮層關閉、固定提示列與設定選單事件]
@@ -3458,7 +4173,7 @@ window.ChessApp.UI = (function () {
       const a = document.createElement('a');
       const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
       a.href = url;
-      a.download = `redline-chess-snapshot-${stamp}.txt`;
+      a.download = `chess-snapshot-${stamp}.txt`;
       document.body.appendChild(a);
       a.click();
       document.body.removeChild(a);
@@ -3520,11 +4235,13 @@ window.ChessApp.UI = (function () {
         if (!el.promoModal.classList.contains('hidden')) closePromotionModal();
         if (!el.snapshotModal.classList.contains('hidden')) closeSnapshotModal();
         if (!el.rulesModal.classList.contains('hidden')) closeRulesModal();
+        if (!el.terrainModal.classList.contains('hidden')) closeTerrainModal();
       }
     });
   }
 
   function init() {
+    applyBoardDimensionCss(boardSize);
     ensureBoardAnimLayer();
     renderPresetFens();
     bindEvents();

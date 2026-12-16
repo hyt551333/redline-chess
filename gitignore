@@ -1,0 +1,17 @@
+# 作業系統自動產生的雜檔
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 編輯器設定
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# 暫存與本地打包產物
+*.log
+*.zip
+dist/
+build/
+__pycache__/

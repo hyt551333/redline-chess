@@ -10,7 +10,8 @@ window.ChessApp = window.ChessApp || {};
 
 window.ChessApp.Config = (function () {
   const BOARD_SIZE = 8;
-  const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h'];
+  const BOARD_SIZE_OPTIONS = [8, 10, 12];
+  const FILES = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l'];
 
   /**
    * [魔改入口：M1 貪婪骰設定]
@@ -19,16 +20,65 @@ window.ChessApp.Config = (function () {
   const DICE_SIDES = 6;
   const DICE_MAX_TOTAL = 18;
   const DICE_BUST_LOCK = 10;
+  const DICE_DEFAULT_BUDGET = '18';
+  const DICE_BUDGET_PRESETS = {
+    '18': { key: '18', label: '18 分（爆牌鎖 10）', maxTotal: 18, bustLock: 10 },
+    '24': { key: '24', label: '24 分（爆牌鎖 14）', maxTotal: 24, bustLock: 14 },
+    '30': { key: '30', label: '30 分（爆牌鎖 18）', maxTotal: 30, bustLock: 18 },
+  };
   const DICE_FACES = ['', '⚀', '⚁', '⚂', '⚃', '⚄', '⚅'];
 
   /**
    * [魔改入口：M2 中立地形設定]
-   * 開局佈陣前於全盤分散生成 2 個山丘 + 2 顆地雷，雙方全程可見
+   * 開局佈陣前依序生成：1 對傳送門（row 7 ↔ row 0）+ 2 碉堡 + 1 寶藏 + 2 山丘 + 2 地雷，雙方全程可見
    */
   const TERRAIN_HILL = 'hill';
   const TERRAIN_MINE = 'mine';
+  const TERRAIN_TREASURE = 'treasure';
+  const TERRAIN_BUNKER = 'bunker';
+  const TERRAIN_PORTAL = 'portal';
   const TERRAIN_INIT_HILLS = 2;
   const TERRAIN_INIT_MINES = 2;
+  const TERRAIN_INIT_TREASURES = 1;
+  const TERRAIN_INIT_BUNKERS = 2;
+  const TERRAIN_INIT_PORTALS = 1; // 對數（1 對 = 白底線 1 格 + 黑底線 1 格）
+
+  /**
+   * [魔改入口：M2 地形自訂檔位與五種開關設定]
+   * 僅對已勾選啟用的地形生效；傳送門無論檔位皆固定最多 1 對
+   */
+  const TERRAIN_PRESETS = {
+    none: { label: '無地形', hills: 0, mines: 0, portals: 0, bunkers: 0, treasures: 0 },
+    light: { label: '少量', hills: 1, mines: 1, portals: 1, bunkers: 1, treasures: 1 },
+    standard: {
+      label: '標準',
+      hills: TERRAIN_INIT_HILLS,
+      mines: TERRAIN_INIT_MINES,
+      portals: TERRAIN_INIT_PORTALS,
+      bunkers: TERRAIN_INIT_BUNKERS,
+      treasures: TERRAIN_INIT_TREASURES,
+    },
+    dense: { label: '密集', hills: 4, mines: 4, portals: 1, bunkers: 4, treasures: 3 },
+  };
+
+  const TERRAIN_DEFAULT_SETTINGS = {
+    preset: 'standard',
+    enabled: {
+      hill: true,
+      mine: true,
+      portal: true,
+      bunker: true,
+      treasure: true,
+    },
+  };
+
+  const TERRAIN_TOGGLE_ITEMS = [
+    { key: 'hill', label: '⛰ 山丘', desc: '永久路障，阻擋車／象／后射線，僅騎士可跳越' },
+    { key: 'mine', label: '💣 地雷', desc: '一般棋子停留同歸於盡，國王禁止進入' },
+    { key: 'portal', label: '🌀 傳送門', desc: '白黑底線成對連通，停留即傳送至對端出口（限 1 對）' },
+    { key: 'bunker', label: '🏰 碉堡', desc: '非王棋子進駐獲一次免死護盾，遭攻時擊碎並退回' },
+    { key: 'treasure', label: '💎 寶藏', desc: '停留拾取立即獲得 +1 補償骰（固定奇數）' },
+  ];
 
   /**
    * [魔改入口：M3 盤中補償骰設定]
@@ -37,12 +87,14 @@ window.ChessApp.Config = (function () {
   const COMP_DICE_PER_LOSS = 1;
 
   /**
-   * [魔改入口：M4 雙勝利條件（吃王 OR 戰損 20）設定]
+   * [魔改入口：M4 戰損上限與倒戈設定]
+   * 勝利只靠吃王／將死；戰損達上限的一方，每回合開始有 1 顆棋子倒戈（低分優先、同分隨機、國王除外）
    * 依棋子價目累計戰損（兵 1／馬 3／象 3／車 5／后 9；升變後陣亡以升變後棋種計分）
    */
-  const WAR_LOSS_LIMIT = 20;
-  const WAR_LOSS_WARN_THRESHOLD = 11;
-  const WAR_LOSS_DANGER_THRESHOLD = 15;
+  const WAR_LOSS_LIMIT = 30;                 // 預設上限
+  const WAR_LOSS_OPTIONS = [20, 30, 40, 0];  // 可選上限；0 = 關閉（純將死）
+  const WAR_LOSS_WARN_REMAIN = 9;            // 距上限剩 9 分以內亮黃
+  const WAR_LOSS_DANGER_REMAIN = 5;          // 距上限剩 5 分以內亮紅
   const WAR_LOSS_VALUES = {
     P: 1,
     N: 3,
@@ -104,8 +156,10 @@ window.ChessApp.Config = (function () {
    * [魔改入口：M5 AI 難度分級與經濟決策參數]
    *   - Lv.1：直覺亂賭開局、偶爾忘記擲補償骰、隨性買棋與淺層搜尋
    *   - Lv.2：穩健期望值停手（evDelta >= 0.5）、門檻型補償骰與安全空降、2 層搜尋
-   *   - Lv.3：最優期望值＋觀察對手公開點數微調、精算補償骰與蓄力／殲滅空降、3 層＋靜態搜尋
+   *   - Lv.3：最優期望值＋觀察對手公開點數微調、精算補償骰與蓄力／破線空降、3 層＋靜態搜尋
    */
+  const AI_TIME_LIMITS_MS = { 8: 3000, 10: 5000, 12: 7000 };
+
   const AI_PROFILES = {
     1: {
       name: 'Lv.1 陪練',
@@ -170,8 +224,12 @@ window.ChessApp.Config = (function () {
     LETHAL_TARGET_BONUS: 95,       // 正在攻擊可一擊打穿敵方 20 戰損的敵子
     SELF_BUST_UNDEFENDED: 210,     // 己方高危棋子（一死即破 20）無保護暴露懲罰
     SELF_BUST_DEFENDED: 95,        // 己方高危棋子（一死即破 20）雖有保護仍遭威脅懲罰
+    DEFECTION_ACTIVE_CP: 220,      // 某方正處於倒戈狀態的固定劣勢分
     ECONOMY_WALLET_CP: 14,         // 錢包每 1 分的局勢潛力權重
     ECONOMY_COMP_DICE_CP: 40,      // 每顆補償骰（均 3.5 分）的局勢潛力權重
+    TREASURE_PICKUP_CP: 40,        // 拾取寶藏（立即獲得 1 顆補償骰）的搜尋加分權重
+    BUNKER_OCCUPY_CP: 45,          // 非王棋子佔據完好碉堡的基礎護盾價值
+    BUNKER_BREAK_ORDER_BONUS: 6000,// 走法排序中的破盾戰術加權
   };
 
   const PIECE_VALUES = {
@@ -257,8 +315,70 @@ window.ChessApp.Config = (function () {
 
   const TEST_FENS = [
     {
-      name: 'M5 AI 戰損收頭與防破20驗收',
-      desc: '輪黑方(AI)行動：白戰損 15/20、黑戰損 16/20，測試 AI 吃白車(+5) 直接殲滅勝並避開踩雷自爆',
+      name: '🌀 傳送門傳送、出口吃子、兵進門升變、國王進出與悔棋還原驗收',
+      desc: 'b8 ↔ g1 為傳送門：白兵 b7→b8 進門四選一升變並傳至 g1 吃黑車；或白車 d1×g1 吃黑車順勢傳至 b8 將軍；或白王 g2×g1 傳至 b8（後續白車可跨過空門 g1 不觸發）；悔棋 100% 還原',
+      fen: '4k3/1P1p1p2/8/8/8/8/5PK1/3R2r1 w - - 0 1',
+      terrain: [
+        { sq: 'b8', type: 'portal' },
+        { sq: 'g1', type: 'portal' },
+        { sq: 'c5', type: 'hill' },
+        { sq: 'f4', type: 'hill' },
+        { sq: 'a4', type: 'mine' },
+        { sq: 'h5', type: 'mine' },
+      ],
+      economy: {
+        enabled: true,
+        attritionEnabled: true,
+        warLossLimit: 30,
+        wallet: { w: 2, b: 2 },
+        compDice: { w: 0, b: 0 },
+        warLoss: { w: 0, b: 0 },
+      },
+    },
+    {
+      name: '🏰 碉堡破盾退回、國王例外與悔棋還原驗收',
+      desc: 'd5(黑后)與 e4(黑王)皆為碉堡：白兵 c4×d5 或白車 d2×d5 僅擊碎碉堡並退回原格、黑后存活且不計戰損／補償骰；白車 e1×e4 可直接吃掉碉堡內的黑王（國王無護盾）；悔棋完整還原碉堡',
+      fen: '8/3p1p2/8/3q4/2P1k3/8/1P1R4/1K2R3 w - - 0 1',
+      terrain: [
+        { sq: 'd5', type: 'bunker' },
+        { sq: 'e4', type: 'bunker' },
+        { sq: 'b6', type: 'hill' },
+        { sq: 'g3', type: 'hill' },
+        { sq: 'b3', type: 'mine' },
+        { sq: 'g6', type: 'mine' },
+      ],
+      economy: {
+        enabled: true,
+        attritionEnabled: true,
+        warLossLimit: 30,
+        wallet: { w: 2, b: 2 },
+        compDice: { w: 0, b: 0 },
+        warLoss: { w: 0, b: 0 },
+      },
+    },
+    {
+      name: '💎 寶藏拾取與悔棋還原驗收',
+      desc: 'e4 為寶藏：白車 Re1×e5 跨過不觸發，停 e4 或白王 Kd3→e4 才拾取並補償骰 +1；按悔棋完整還原寶藏與補償骰（若讓先，黑方 AI 會推兵 e5→e4 搶寶）',
+      fen: '4k3/3p1p2/8/4p3/8/3K4/3P1P2/4R3 w - - 0 1',
+      terrain: [
+        { sq: 'e4', type: 'treasure' },
+        { sq: 'b6', type: 'hill' },
+        { sq: 'g3', type: 'hill' },
+        { sq: 'b3', type: 'mine' },
+        { sq: 'g6', type: 'mine' },
+      ],
+      economy: {
+        enabled: true,
+        attritionEnabled: true,
+        warLossLimit: 30,
+        wallet: { w: 2, b: 2 },
+        compDice: { w: 0, b: 0 },
+        warLoss: { w: 0, b: 0 },
+      },
+    },
+    {
+      name: 'M5 AI 破線與踩雷驗收',
+      desc: '輪黑方(AI)行動：白戰損 15/20、黑戰損 16/20，測試 AI 吃白車(+5) 讓白方破線並避開踩雷自爆',
       fen: '4k3/4r3/8/8/8/8/3PKP2/4R3 b - - 0 1',
       terrain: [
         { sq: 'e4', type: 'mine' },
@@ -269,6 +389,7 @@ window.ChessApp.Config = (function () {
       economy: {
         enabled: true,
         attritionEnabled: true,
+        warLossLimit: 20,
         wallet: { w: 2, b: 3 },
         compDice: { w: 0, b: 1 },
         warLoss: { w: 15, b: 16 },
@@ -287,14 +408,15 @@ window.ChessApp.Config = (function () {
       economy: {
         enabled: true,
         attritionEnabled: true,
+        warLossLimit: 20,
         wallet: { w: 3, b: 4 },
         compDice: { w: 1, b: 2 },
         warLoss: { w: 14, b: 10 },
       },
     },
     {
-      name: 'M4 戰損 20 殲滅勝與悔棋驗收',
-      desc: '黑方戰損 15/20 亮紅警示：白后 Qd4×d7 吃黑后(+9) 立即達 24/20 殲滅勝，按悔棋完整回退',
+      name: '倒戈觸發與悔棋驗收',
+      desc: '黑方戰損 15/20 亮紅警示：白后 Qd4×d7 吃黑后(+9) 黑方達 24/20，回合開始時 1 顆兵倒戈；注意黑王回吃會讓白方也破線。按悔棋完整回退',
       fen: '4k3/3q1p2/8/8/3Q4/8/3P1P2/4K3 w - - 0 1',
       terrain: [
         { sq: 'b5', type: 'hill' },
@@ -305,6 +427,7 @@ window.ChessApp.Config = (function () {
       economy: {
         enabled: true,
         attritionEnabled: true,
+        warLossLimit: 20,
         wallet: { w: 4, b: 3 },
         compDice: { w: 1, b: 1 },
         warLoss: { w: 12, b: 15 },
@@ -323,6 +446,7 @@ window.ChessApp.Config = (function () {
       economy: {
         enabled: true,
         attritionEnabled: true,
+        warLossLimit: 20,
         wallet: { w: 3, b: 2 },
         compDice: { w: 1, b: 0 },
         warLoss: { w: 16, b: 11 },
@@ -387,7 +511,7 @@ window.ChessApp.Config = (function () {
     {
       name: '吃過路兵測試',
       desc: '白兵 e5 斜吃黑兵 d5 (e5→d6)',
-      fen: 'rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQKBNR w - d6 0 3',
+      fen: 'rnbqkbnr/ppp1pppp/8/3pP3/8/8/PPPP1PPP/RNBQK1NR w - d6 0 3',
     },
     {
       name: '兵升變四選一測試',
@@ -408,25 +532,39 @@ window.ChessApp.Config = (function () {
 
   return {
     BOARD_SIZE,
+    BOARD_SIZE_OPTIONS,
     FILES,
     DICE_SIDES,
     DICE_MAX_TOTAL,
     DICE_BUST_LOCK,
+    DICE_DEFAULT_BUDGET,
+    DICE_BUDGET_PRESETS,
     DICE_FACES,
     TERRAIN_HILL,
     TERRAIN_MINE,
+    TERRAIN_TREASURE,
+    TERRAIN_BUNKER,
+    TERRAIN_PORTAL,
     TERRAIN_INIT_HILLS,
     TERRAIN_INIT_MINES,
+    TERRAIN_INIT_TREASURES,
+    TERRAIN_INIT_BUNKERS,
+    TERRAIN_INIT_PORTALS,
+    TERRAIN_PRESETS,
+    TERRAIN_DEFAULT_SETTINGS,
+    TERRAIN_TOGGLE_ITEMS,
     COMP_DICE_PER_LOSS,
     WAR_LOSS_LIMIT,
-    WAR_LOSS_WARN_THRESHOLD,
-    WAR_LOSS_DANGER_THRESHOLD,
+    WAR_LOSS_OPTIONS,
+    WAR_LOSS_WARN_REMAIN,
+    WAR_LOSS_DANGER_REMAIN,
     WAR_LOSS_VALUES,
     SHOP_ITEMS,
     PIECE_LABELS,
     PIECE_SYMBOLS,
     PROMOTION_TYPES,
     INITIAL_BOARD,
+    AI_TIME_LIMITS_MS,
     AI_PROFILES,
     AI_EVAL_WEIGHTS,
     PIECE_VALUES,
